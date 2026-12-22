@@ -1,0 +1,1225 @@
+"""Tier-aware clickable citation, ledger, and claim-audit checker for `amc_mdspec`.
+
+Layer 1 validates in-text jump grammar and local reference-line consistency.
+Layer 2 matches governed references against an optional offline ledger.
+Layer 4 optionally requires a claim-audit table. This module stays fully
+offline: it never opens HTTP connections.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from datetime import datetime, timedelta, timezone
+from difflib import SequenceMatcher
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote
+
+from . import Finding
+from .lex import LexedDoc
+
+EXPECTED_LEDGER_SCHEMA = "amc.citations/v1"
+DEFAULT_LEDGER_RELPATH = ".amc/citations.json"
+
+_INTEXT_REF_RE = re.compile(r"\[([^\]]+)\]\(#ref-(\d+)\)")
+_YEAR_RE = re.compile(r"(19|20)\d{2}")
+_PAREN_YEAR_RE = re.compile(r"\((19|20)\d{2}\)")
+_REF_LINE_RE = re.compile(
+    r'^<a id="ref-(\d+)"></a>\[(\d+)\]\s+\[(.+)\]\((https?://\S+)\)\s*$'
+)
+_ARXIV_URL_RE = re.compile(r"arxiv\.org/(?:abs|pdf)/([^?#\s]+)", re.IGNORECASE)
+_ARXIV_TEXT_RE = re.compile(r"arXiv:\s*([^\s,\)\]]+)", re.IGNORECASE)
+_DOI_TEXT_RE = re.compile(r"doi:\s*([^\s,\]]+)", re.IGNORECASE)
+_DOI_SHAPE_RE = re.compile(r"^10\.\d{4,9}/\S+$")
+_ARXIV_SHAPE_RE = re.compile(r"^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?/\d{7})$")
+_PLACEHOLDER_RE = re.compile(
+    r"(?:TODO|XXXX|10\.0000/|0000\.00000|example\.com|example\.org|placeholder)",
+    re.IGNORECASE,
+)
+_TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
+_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}")
+_AUDIT_HEADING_RE = re.compile(
+    r"(?:Citation\s+Audit|Claim\s+Audit|引用核查|论点核查)",
+    re.IGNORECASE,
+)
+_CLAIM_REF_RE = re.compile(r"(?:#ref-)?\[?(\d+)\]?")
+
+_VENUE_YEAR_RE = re.compile(
+    r"\b(?:Phys\.\s*Rev\.(?:\s*Lett\.|\s*[A-EX])?|Rev\.\s*Mod\.\s*Phys\.|PRX|PRL|PRB|PRA|"
+    r"J\.\s*Chem\.\s*Phys\.|JCP|JCTC|J\.\s*Comput\.\s*Phys\.|"
+    r"Appl\.\s*Phys\.\s*Lett\.|APL|J\.\s*Appl\.\s*Phys\.|JAP|"
+    r"Nat\.\s*(?:Mater\.|Electron\.|Comput\.\s*Sci\.|Mach\.\s*Intell\.|Commun\.|Phys\.|Nanotechnol\.)|"
+    r"Adv\.\s*Mater\.|Sci\.\s*Adv\.|"
+    r"IEEE(?:\s+Trans\.|\s+EDL|\s+JSSC|\s+TED|\s+TCAD)?|"
+    r"IEDM|ISSCC|VLSI|DAC|ICCAD|DATE|ISCA|MICRO|HPCA|JSSC|TED|TCAD|EDL|"
+    r"NeurIPS|ICML|ICLR|JMLR|ACL|EMNLP|CVPR|AAAI|SIAM)(?![A-Za-z0-9_])"
+    r"[^.\n]{0,40}\b(?:19|20)\d{2}\b(?!\.\d)"
+)
+
+_PAPER_CUE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?<!\*)\*[^*\n]{2,40}\*(?!\*)\s+\*\*\d+\*\*"),
+    re.compile(r"(?<!\*)\*[^*\n]{2,40}\*(?!\*)[^.\n]{0,30}\b(?:19|20)\d{2}\b(?!\.\d)"),
+    re.compile(r"\bet\s+al\.", re.IGNORECASE),
+    _VENUE_YEAR_RE,
+    re.compile(r"arXiv:\s*(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})", re.IGNORECASE),
+    re.compile(r"\b(?:Nature|Science|PNAS)\b\s*(?:\*\*\d+\*\*|,?\s*\(?(?:19|20)\d{2}\)?\b)"),
+)
+
+_SKIP_REF_PREFIXES = ("---", ">", "<!--", "<details", "</details", "<summary", "</summary")
+_GOVERNED_LEDGER_TIERS = frozenset({"theory", "spec", "manuscript"})
+_CLAIM_AUDIT_TIERS = frozenset({"manuscript", "theory"})
+
+
+def _has_paper_mentions(body_lines: list[tuple[int, str]]) -> int | None:
+    """Return first line number where prose cites an external paper, or None."""
+    for line_no, text in body_lines:
+        for pat in _PAPER_CUE_PATTERNS:
+            if pat.search(text):
+                return line_no
+    return None
+
+
+def normalize_arxiv_id(raw: str) -> str:
+    value = unquote(raw).strip().rstrip("/")
+    if value.lower().endswith(".pdf"):
+        value = value[:-4]
+    value = re.sub(r"v\d+$", "", value, flags=re.IGNORECASE)
+    return value.lower()
+
+
+def normalize_doi(raw: str) -> str:
+    value = unquote(raw).strip()
+    value = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"^doi:\s*", "", value, flags=re.IGNORECASE)
+    value = value.split("?", 1)[0].split("#", 1)[0].strip()
+    while value and value[-1] in ".,;/":
+        value = value[:-1]
+    while value.endswith(")") and value.count(")") > value.count("("):
+        value = value[:-1]
+    while value and value[-1] in ".,;/":
+        value = value[:-1]
+    return value.lower()
+
+
+def normalize_url(raw: str) -> str:
+    value = unquote(raw).strip().rstrip("/")
+    return value.lower()
+
+
+def _normalize_name(value: str) -> str:
+    text = unicodedata.normalize("NFKD", value)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = text.casefold()
+    text = re.sub(r"[^\w\s]", " ", text, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _normalize_title(value: str) -> str:
+    text = re.sub(r"[*_`]", "", value)
+    return _normalize_name(text)
+
+
+def names_match(left: str, right: str, aliases: list[str] | None = None) -> bool:
+    """Return True when author/org tokens match after casefold and punctuation strip."""
+    needle = _normalize_name(left)
+    if not needle:
+        return False
+    candidates = [right, *(aliases or [])]
+    for cand in candidates:
+        hay = _normalize_name(str(cand or ""))
+        if not hay:
+            continue
+        if needle == hay:
+            return True
+        if hay.startswith(needle + " ") or needle.startswith(hay + " "):
+            return True
+        n_tok, h_tok = needle.split(), hay.split()
+        if n_tok and h_tok:
+            if len(n_tok) == 1 and n_tok[0] in {h_tok[0], h_tok[-1]}:
+                return True
+            if len(h_tok) == 1 and h_tok[0] in {n_tok[0], n_tok[-1]}:
+                return True
+    return False
+
+
+def titles_match(left: str, right: str) -> bool:
+    a = _normalize_title(left)
+    b = _normalize_title(right)
+    if not a or not b:
+        return True
+    if a in b or b in a:
+        return True
+    if SequenceMatcher(None, a, b).ratio() >= 0.65:
+        return True
+    ta, tb = set(a.split()), set(b.split())
+    if ta and tb:
+        overlap = len(ta & tb) / max(len(ta), len(tb))
+        if overlap >= 0.65:
+            return True
+    return False
+
+
+def extract_intext_year(label: str) -> int | None:
+    match = _YEAR_RE.search(label)
+    if not match:
+        return None
+    return int(match.group(0))
+
+
+def extract_intext_author(label: str) -> str:
+    match = _YEAR_RE.search(label)
+    head = label[: match.start()] if match else label
+    head = head.strip().rstrip(",;:，；：").strip()
+    head = re.sub(r"(?:[,，]\s*|\s+)et\s+al\.?$", "", head, flags=re.IGNORECASE)
+    head = head.strip().rstrip(",;:，；：").strip()
+    head = re.sub(r"等$", "", head).strip()
+    head = re.split(r"\s+(?:&|and)\s+", head, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+    return head
+
+
+def _plausible_author_form(label: str) -> bool:
+    match = _YEAR_RE.search(label)
+    author = (label[: match.start()] if match else label).strip().rstrip(",;:，；：").strip()
+    if not author:
+        return False
+    if re.fullmatch(r"\d+", author):
+        return False
+    if not re.search(r"[A-Za-z\u00C0-\u024F\u4e00-\u9fff]", author):
+        return False
+    return True
+
+
+def extract_ref_year(link_text: str) -> int | None:
+    match = _PAREN_YEAR_RE.search(link_text)
+    if not match:
+        return None
+    return int(match.group(0)[1:-1])
+
+
+def extract_ref_author_prefix(link_text: str) -> str:
+    head = link_text.split(",", 1)[0].strip()
+    head = re.split(r"(?<!\b[A-Z])\.\s+", head, maxsplit=1)[0].strip()
+    head = re.sub(r"\s+et\s+al\.?$", "", head, flags=re.IGNORECASE)
+    head = re.sub(r"等$", "", head).strip()
+    head = re.split(r"\s+(?:&|and)\s+", head, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+    return head.rstrip(".,;:，；：")
+
+
+_SN_AUTHOR_BLOCK_RE = re.compile(
+    r"^(?:[^,.*]+,\s*(?:[A-Z]\.(?:\s*-?[A-Z]\.)*\s*)(?:,\s*|&\s*|\band\s+)?)+"
+)
+
+
+def extract_ref_title_guess(link_text: str) -> str:
+    text = _DOI_TEXT_RE.sub("", link_text)
+    text = _ARXIV_TEXT_RE.sub("", text)
+    # Trim trailing italicized venue + volume/pages/year when present.
+    venue_cut = re.search(r"\*[^*\n]+\*\s*(?:\*\*\d+\*\*|\((?:19|20)\d{2}\)|,|$)", text)
+    if venue_cut and venue_cut.start() > 0:
+        text = text[: venue_cut.start()]
+    text = _PAREN_YEAR_RE.sub("", text).strip(" ,;.")
+    if not text:
+        return ""
+    et_al = re.search(r"\bet\s+al\.?\s*[,.:]?\s+", text, flags=re.IGNORECASE)
+    if et_al:
+        candidate = text[et_al.end() :].strip(" ,;.")
+        if candidate:
+            return candidate
+    sn_match = _SN_AUTHOR_BLOCK_RE.match(text)
+    if sn_match:
+        candidate = text[sn_match.end() :].strip(" ,;.")
+        if candidate:
+            return candidate
+    if ", " in text:
+        parts = [part.strip(" ,;.") for part in text.split(",") if part.strip(" ,;.")]
+        if len(parts) >= 2:
+            return parts[1]
+    dot_parts = [part.strip(" ,;.") for part in re.split(r"(?<!\b[A-Z])\.\s+", text) if part.strip(" ,;.")]
+    if len(dot_parts) >= 2:
+        return dot_parts[1]
+    return text
+
+
+def extract_doi_from_ref(link_text: str, url: str) -> str | None:
+    text_match = _DOI_TEXT_RE.search(link_text)
+    if text_match:
+        return normalize_doi(text_match.group(1))
+    if "doi.org/" in url.lower():
+        raw = url.split("doi.org/", 1)[1]
+        return normalize_doi(raw)
+    return None
+
+
+def extract_arxiv_from_ref(link_text: str, url: str) -> str | None:
+    text_match = _ARXIV_TEXT_RE.search(link_text)
+    if text_match:
+        return normalize_arxiv_id(text_match.group(1).rstrip(".,;/"))
+    url_match = _ARXIV_URL_RE.search(url)
+    if url_match:
+        return normalize_arxiv_id(url_match.group(1))
+    return None
+
+
+def _contains_placeholder(*values: str | None) -> bool:
+    for value in values:
+        if value and _PLACEHOLDER_RE.search(value):
+            return True
+    return False
+
+
+def _doi_shape_ok(doi: str) -> bool:
+    if not doi or doi[-1] in ".,;:)]}":
+        return False
+    return bool(_DOI_SHAPE_RE.fullmatch(doi))
+
+
+def _arxiv_shape_ok(arxiv_id: str) -> bool:
+    return bool(_ARXIV_SHAPE_RE.fullmatch(arxiv_id))
+
+
+def _invalid_ledger_finding(file_label: str, message: str) -> Finding:
+    return Finding(
+        file=file_label,
+        line=1,
+        severity="error",
+        rule_id="INVALID_CITATION_LEDGER",
+        message=message,
+    )
+
+
+def load_citation_ledger(
+    repo_root: Path,
+    citations_path: str | Path | None = None,
+) -> tuple[dict[str, Any] | None, list[Finding]]:
+    """Load `.amc/citations.json` when present.
+
+    A missing default path is silent. An explicit missing path, invalid JSON, or
+    schema mismatch emits `INVALID_CITATION_LEDGER`.
+    """
+    explicit = citations_path is not None
+    root = Path(repo_root)
+    path = Path(citations_path) if explicit else root / DEFAULT_LEDGER_RELPATH
+    if not path.is_absolute():
+        path = root / path
+    try:
+        file_label = path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        file_label = path.as_posix()
+
+    if not path.is_file():
+        if explicit:
+            return None, [
+                _invalid_ledger_finding(
+                    file_label,
+                    f"Citation ledger path does not exist: `{path.as_posix()}`.",
+                )
+            ]
+        return None, []
+
+    try:
+        raw = path.read_text(encoding="utf-8")
+        payload = json.loads(raw)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return None, [
+            _invalid_ledger_finding(
+                file_label,
+                f"Citation ledger is not valid UTF-8 JSON ({exc}).",
+            )
+        ]
+
+    if not isinstance(payload, dict):
+        return None, [
+            _invalid_ledger_finding(file_label, "Citation ledger root must be a JSON object.")
+        ]
+    if payload.get("schema") != EXPECTED_LEDGER_SCHEMA:
+        return None, [
+            _invalid_ledger_finding(
+                file_label,
+                f"Citation ledger schema must be `{EXPECTED_LEDGER_SCHEMA}`.",
+            )
+        ]
+    records = payload.get("records")
+    if not isinstance(records, list) or any(not isinstance(item, dict) for item in records):
+        return None, [
+            _invalid_ledger_finding(
+                file_label,
+                "Citation ledger `records` must be a list of objects.",
+            )
+        ]
+    return payload, []
+
+
+def _ledger_indexes(
+    ledger: dict[str, Any] | None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    by_doi: dict[str, dict[str, Any]] = {}
+    by_arxiv: dict[str, dict[str, Any]] = {}
+    by_url: dict[str, dict[str, Any]] = {}
+    if not ledger:
+        return by_doi, by_arxiv, by_url
+    for record in ledger.get("records", []):
+        if not isinstance(record, dict):
+            continue
+        doi = record.get("doi")
+        if isinstance(doi, str) and doi.strip():
+            by_doi[normalize_doi(doi)] = record
+        arxiv = record.get("arxiv")
+        if isinstance(arxiv, str) and arxiv.strip():
+            by_arxiv[normalize_arxiv_id(arxiv)] = record
+        url = record.get("url")
+        if isinstance(url, str) and url.strip():
+            by_url[normalize_url(url)] = record
+        rec_id = record.get("id")
+        if isinstance(rec_id, str) and rec_id.startswith("doi:"):
+            by_doi.setdefault(normalize_doi(rec_id[4:]), record)
+        if isinstance(rec_id, str) and rec_id.startswith("arxiv:"):
+            by_arxiv.setdefault(normalize_arxiv_id(rec_id[6:]), record)
+    return by_doi, by_arxiv, by_url
+
+
+def match_ledger_record(
+    *,
+    doi: str | None,
+    arxiv: str | None,
+    url: str | None,
+    ledger: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    by_doi, by_arxiv, by_url = _ledger_indexes(ledger)
+    if doi and doi in by_doi:
+        return by_doi[doi]
+    if arxiv and arxiv in by_arxiv:
+        return by_arxiv[arxiv]
+    if url and normalize_url(url) in by_url:
+        return by_url[normalize_url(url)]
+    return None
+
+
+def _parse_verified_at(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _is_table_row(text: str) -> bool:
+    return bool(_TABLE_ROW_RE.match(text))
+
+
+def _split_table_cells(text: str) -> list[str]:
+    stripped = text.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    return [cell.strip() for cell in stripped.split("|")]
+
+
+def _header_is_claim_audit(cells: list[str]) -> bool:
+    joined = " ".join(cells)
+    has_ref = bool(re.search(r"\bRef\b", joined, re.IGNORECASE))
+    has_marker = bool(re.search(r"\b(?:Verdict|Locator|Passage)\b", joined, re.IGNORECASE))
+    return has_ref and has_marker
+
+
+def _collect_claim_audit_coverage(
+    prose_lines: list[tuple[int, str, str, bool, str]],
+) -> tuple[bool, set[int], set[int]]:
+    """Return `(table_found, covered_ref_nums, claim_audit_line_nos)`."""
+    covered: set[int] = set()
+    audit_lines: set[int] = set()
+    table_found = False
+    in_audit_section = False
+    pending_header = False
+    in_table = False
+    header_is_audit = False
+
+    for line_no, raw, _masked, is_heading, heading_text in prose_lines:
+        if is_heading:
+            in_audit_section = bool(_AUDIT_HEADING_RE.search(heading_text))
+            pending_header = False
+            in_table = False
+            header_is_audit = False
+            continue
+
+        if _is_table_row(raw):
+            cells = _split_table_cells(raw)
+            if not in_table:
+                pending_header = True
+                in_table = True
+                header_is_audit = in_audit_section or _header_is_claim_audit(cells)
+                if header_is_audit:
+                    table_found = True
+                    audit_lines.add(line_no)
+                continue
+            if pending_header and _TABLE_SEP_RE.match(raw):
+                pending_header = False
+                if header_is_audit:
+                    audit_lines.add(line_no)
+                continue
+            pending_header = False
+            if header_is_audit:
+                audit_lines.add(line_no)
+                if cells:
+                    for match in _CLAIM_REF_RE.finditer(cells[0]):
+                        covered.add(int(match.group(1)))
+            continue
+
+        in_table = False
+        pending_header = False
+        header_is_audit = False
+
+    return table_found, covered, audit_lines
+
+
+def _paren_groups(text: str) -> list[tuple[int, int, str, str]]:
+    """Return `(open_idx, close_idx, open_ch, close_ch)` for top-level paren groups."""
+    groups: list[tuple[int, int, str, str]] = []
+    pairs = (("(", ")"), ("（", "）"))
+    i = 0
+    n = len(text)
+    while i < n:
+        matched = False
+        for open_ch, close_ch in pairs:
+            if text[i] == open_ch:
+                depth = 1
+                j = i + 1
+                while j < n and depth:
+                    if text[j] == open_ch:
+                        depth += 1
+                    elif text[j] == close_ch:
+                        depth -= 1
+                    j += 1
+                if depth == 0:
+                    groups.append((i, j - 1, open_ch, close_ch))
+                    i = j
+                    matched = True
+                    break
+        if not matched:
+            i += 1
+    return groups
+
+
+def _group_for_span(
+    groups: list[tuple[int, int, str, str]],
+    start: int,
+    end: int,
+) -> tuple[int, int, str, str] | None:
+    for group in groups:
+        open_idx, close_idx, _o, _c = group
+        if open_idx < start and end <= close_idx:
+            return group
+    return None
+
+
+def _separator_ok(between: str) -> bool:
+    return bool(re.fullmatch(r"\s*;\s*", between))
+
+
+def _separator_has_forbidden(between: str) -> bool:
+    return any(token in between for token in (",", "、", "，", "；"))
+
+
+_SUB_SUP_TOKEN_RE = re.compile(r"<(/?)(sup|sub)\b[^>]*>", re.IGNORECASE)
+_ETAL_MENTION_RE = re.compile(r"\bet\s+al\.?", re.IGNORECASE)
+_ETAL_CANONICAL_RE = re.compile(r"^.+?(?:,\s*|，\s*)et al\.\s+(?:19|20)\d{2}\s*$")
+
+
+def _span_inside_sub_sup(text: str, start: int, end: int) -> str | None:
+    """Return 'sup' or 'sub' if `[start, end)` lies inside a `<sup>`/`<sub>` tag.
+
+    Uses a token stack so chemistry/unit tags (`H<sub>2</sub>O ... CO<sub>2</sub>`)
+    around a citation never false-positive, while unclosed `<sup>` tags before a
+    citation are still caught.
+    """
+    stack: list[str] = []
+    for m in _SUB_SUP_TOKEN_RE.finditer(text):
+        if m.start() >= start:
+            break
+        closing = bool(m.group(1))
+        tag = m.group(2).lower()
+        if not closing:
+            stack.append(tag)
+        else:
+            for idx in range(len(stack) - 1, -1, -1):
+                if stack[idx] == tag:
+                    del stack[idx]
+                    break
+    if stack:
+        return stack[-1]
+    # Also check if a `<sup>`/`<sub>` opens inside `[start, end)` (e.g., `(<sup>[...]</sup>)`).
+    inner = text[start:end]
+    m_inner = _SUB_SUP_TOKEN_RE.search(inner)
+    if m_inner and not m_inner.group(1):
+        return m_inner.group(2).lower()
+    return None
+
+
+def check_citations(
+    lexed: LexedDoc,
+    *,
+    rel_path: str,
+    tier: str | None,
+    contract_obj: dict[str, Any] | None = None,
+    ledger: dict[str, Any] | None = None,
+    require_verified_citations: bool = False,
+    require_claim_audit: bool = False,
+    cache_ttl_days: int = 180,
+) -> tuple[list[Finding], dict[str, Any]]:
+    """Audit clickable `#ref-x` anchors and centralized reference entries."""
+    del contract_obj  # reserved for future spec-anchor metadata exemptions
+    findings: list[Finding] = []
+
+    ref_heading_line: int | None = None
+    body_lines: list[tuple[int, str]] = []
+    body_meta: list[tuple[int, str, str, bool, str]] = []
+    ref_lines: list[tuple[int, str]] = []
+
+    in_ref_section = False
+    for pl in lexed.prose_lines:
+        if (
+            not in_ref_section
+            and pl.is_heading
+            and pl.heading_level == 2
+            and pl.heading_text.strip() in {"参考文献", "References"}
+        ):
+            in_ref_section = True
+            ref_heading_line = pl.line_no
+            continue
+        if in_ref_section and pl.is_heading and pl.heading_level <= 2:
+            in_ref_section = False
+        if in_ref_section:
+            ref_lines.append((pl.line_no, pl.raw))
+        else:
+            body_lines.append((pl.line_no, pl.code_masked_space))
+            body_meta.append(
+                (pl.line_no, pl.raw, pl.code_masked_space, pl.is_heading, pl.heading_text)
+            )
+
+    table_found, covered_refs, audit_line_nos = _collect_claim_audit_coverage(body_meta)
+
+    intext_refs: list[tuple[int, str, int, int, int]] = []
+    line_text_by_no = {line_no: text for line_no, text in body_lines}
+    for line_no, text in body_lines:
+        if line_no in audit_line_nos:
+            continue
+        for match in _INTEXT_REF_RE.finditer(text):
+            intext_refs.append(
+                (line_no, match.group(1), int(match.group(2)), match.start(), match.end())
+            )
+
+    has_any_ref_markup = ref_heading_line is not None or bool(intext_refs)
+    empty_stats: dict[str, Any] = {
+        "intext_clicks": 0,
+        "unique_cited": 0,
+        "defined_refs": 0,
+        "verified_refs": 0,
+        "total_refs": 0,
+        "citation_metadata_status": "none",
+    }
+
+    # `note` / `index`: skip unless citation markup is actually used
+    if tier in {"note", "index"} and not has_any_ref_markup:
+        return findings, empty_stats
+
+    if ref_heading_line is None:
+        if tier == "theory":
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=1,
+                    severity="error",
+                    rule_id="CITATION_DEBT",
+                    message="Theory document is missing `## References` (or `## 参考文献`) with verified clickable entries.",
+                )
+            )
+        elif tier in {"spec", "manuscript"}:
+            cue_line = _has_paper_mentions(body_lines)
+            if cue_line is not None or intext_refs:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=cue_line or 1,
+                        severity="error",
+                        rule_id="CITATION_DEBT",
+                        message="Document mentions external literature without a `## References` section of clickable anchors.",
+                    )
+                )
+        elif tier == "archive":
+            cue_line = _has_paper_mentions(body_lines)
+            if cue_line is not None or intext_refs:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=cue_line or 1,
+                        severity="warning",
+                        rule_id="CITATION_DEBT_ARCHIVE",
+                        message="Archived document mentions literature without `## References` anchors (warning only for archive tier).",
+                    )
+                )
+        elif has_any_ref_markup:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=1,
+                    severity="error",
+                    rule_id="CITATION_DEBT",
+                    message="Document contains `#ref-x` anchors but is missing `## References` (or `## 参考文献`).",
+                )
+            )
+
+    if not intext_refs and (ref_heading_line is not None or tier == "theory"):
+        findings.append(
+            Finding(
+                file=rel_path,
+                line=ref_heading_line or 1,
+                severity="error",
+                rule_id="CITATION_DEBT",
+                message="No clickable in-text citations `[FirstAuthor, et al. Year](#ref-x)` found in document body.",
+            )
+        )
+
+    # Layer 1: parenthetical enclosure, no <sup>/<sub>, separators, year, author form, et al. style
+    refs_by_line: dict[int, list[tuple[str, int, int, int]]] = {}
+    for line_no, label, num, start, end in intext_refs:
+        refs_by_line.setdefault(line_no, []).append((label, num, start, end))
+
+    for line_no, items in refs_by_line.items():
+        text = line_text_by_no.get(line_no, "")
+        groups = _paren_groups(text)
+        grouped: dict[tuple[int, int], list[tuple[str, int, int, int]]] = {}
+        flagged_sub_sup_spans: set[tuple[int, int]] = set()
+        for label, num, start, end in items:
+            group = _group_for_span(groups, start, end)
+            tag_span = (group[0], group[1] + 1) if group is not None else (start, end)
+            sub_sup = _span_inside_sub_sup(text, tag_span[0], tag_span[1]) or _span_inside_sub_sup(
+                text, start, end
+            )
+            if sub_sup and tag_span not in flagged_sub_sup_spans:
+                flagged_sub_sup_spans.add(tag_span)
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="INTEXT_SUB_SUP_FORBIDDEN",
+                        message=(
+                            f"In-text citation `[{label}](#ref-{num})` must not use `<{sub_sup}>` "
+                            "superscript/subscript formatting; keep parenthetical citations inline."
+                        ),
+                    )
+                )
+            if group is None:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="INTEXT_PAREN_REQUIRED",
+                        message=(
+                            f"In-text citation `[{label}](#ref-{num})` must sit inside "
+                            "`(...)` or `（...）` inline (no `<sup>` or `<sub>`)."
+                        ),
+                    )
+                )
+            else:
+                grouped.setdefault((group[0], group[1]), []).append((label, num, start, end))
+
+        for (_open_idx, _close_idx), members in grouped.items():
+            members_sorted = sorted(members, key=lambda item: item[2])
+            for prev, curr in zip(members_sorted, members_sorted[1:]):
+                between = text[prev[3] : curr[2]]
+                if not _separator_ok(between) or _separator_has_forbidden(between):
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="INTEXT_SEPARATOR",
+                            message=(
+                                "Multiple `#ref-` links in the same parenthesis group must be "
+                                "separated by ASCII `; ` (repair hint: use `; `)."
+                            ),
+                        )
+                    )
+
+    for line_no, label, num, _start, _end in intext_refs:
+        if not _YEAR_RE.search(label):
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="INTEXT_MISSING_YEAR",
+                    message=f"In-text citation `[{label}](#ref-{num})` is missing a 4-digit publication year.",
+                )
+            )
+        elif not _plausible_author_form(label):
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="INTEXT_AUTHOR_FORM",
+                    message=(
+                        f"In-text citation `[{label}](#ref-{num})` needs a plausible author "
+                        "form (`FirstAuthor, et al. Year`, `A & B, Year`, or `Author, Year`)."
+                    ),
+                )
+            )
+        elif _ETAL_MENTION_RE.search(label) and not _ETAL_CANONICAL_RE.fullmatch(label.strip()):
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="warning",
+                    rule_id="INTEXT_ETAL_STYLE",
+                    message=(
+                        f"In-text citation `[{label}](#ref-{num})` should place the comma before "
+                        "`et al.` with a space before the year: `([FirstAuthor, et al. Year](#ref-x))` "
+                        "or `（[FirstAuthor，et al. Year](#ref-x)）`."
+                    ),
+                )
+            )
+
+    ref_defs: list[int] = []
+    parsed_refs: dict[int, dict[str, Any]] = {}
+    for line_no, raw_line in ref_lines:
+        s = raw_line.strip()
+        if not s or any(s.startswith(prefix) for prefix in _SKIP_REF_PREFIXES):
+            continue
+        match = _REF_LINE_RE.match(s)
+        if not match:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="REF_FORMAT_INVALID",
+                    message=(
+                        'Reference line must match `<a id="ref-x"></a>[x] [Authors, Title, '
+                        f'*Journal* **Vol**, pages (Year), doi:...](url)`: `{s[:90]}`.'
+                    ),
+                )
+            )
+            continue
+
+        anchor_id = int(match.group(1))
+        bracket_num = int(match.group(2))
+        link_text = match.group(3)
+        url = match.group(4)
+
+        if anchor_id != bracket_num:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="ANCHOR_BRACKET_MISMATCH",
+                    message=f"Anchor `ref-{anchor_id}` does not match bracket number `[{bracket_num}]`.",
+                )
+            )
+        ref_defs.append(bracket_num)
+
+        if url.lower().startswith("http://"):
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="REF_HTTP_INSECURE",
+                    message=f"Reference `[{bracket_num}]` URL must use `https://`, not `http://`.",
+                )
+            )
+
+        if not _PAREN_YEAR_RE.search(link_text):
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="REF_MISSING_YEAR",
+                    message=f"Reference `[{bracket_num}]` is missing Springer Nature `(Year)` in link text.",
+                )
+            )
+
+        lower_text = link_text.lower()
+        lower_url = url.lower()
+        arxiv_url_match = _ARXIV_URL_RE.search(url)
+        doi_value = extract_doi_from_ref(link_text, url)
+        arxiv_value = extract_arxiv_from_ref(link_text, url)
+
+        if _contains_placeholder(link_text, url, doi_value, arxiv_value):
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="REF_PLACEHOLDER_ID",
+                    message=(
+                        f"Reference `[{bracket_num}]` contains a placeholder identifier "
+                        "(`TODO`, `XXXX`, `10.0000/`, `0000.00000`, `example.com`, "
+                        "`example.org`, or `placeholder`)."
+                    ),
+                )
+            )
+
+        doi_present = bool(_DOI_TEXT_RE.search(link_text) or "doi.org/" in lower_url)
+        if doi_present:
+            raw_doi = doi_value or ""
+            if not _doi_shape_ok(raw_doi):
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="DOI_SHAPE_INVALID",
+                        message=f"Reference `[{bracket_num}]` DOI `{raw_doi}` does not match `10.NNNN/suffix`.",
+                    )
+                )
+
+        arxiv_present = bool(_ARXIV_TEXT_RE.search(link_text) or arxiv_url_match)
+        if arxiv_present:
+            raw_arxiv = arxiv_value or ""
+            if not _arxiv_shape_ok(raw_arxiv):
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="ARXIV_SHAPE_INVALID",
+                        message=f"Reference `[{bracket_num}]` arXiv ID `{raw_arxiv}` has an invalid shape.",
+                    )
+                )
+
+        if "doi.org/" in lower_url:
+            raw_doi_url = url.split("doi.org/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip().rstrip("/")
+            doi_in_url = unquote(raw_doi_url).lower()
+            doi_text_match = _DOI_TEXT_RE.search(link_text)
+            if not doi_text_match:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="REF_MISSING_IDENTIFIER",
+                        message=f"Reference `[{bracket_num}]` links to `doi.org/` but omits `doi:` in link text.",
+                    )
+                )
+            else:
+                doi_in_text = doi_text_match.group(1).strip().rstrip(".,;").rstrip("/").lower()
+                if doi_in_url != doi_in_text:
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="DOI_MISMATCH",
+                            message=f"Reference `[{bracket_num}]` DOI in URL (`{doi_in_url}`) does not match link text (`{doi_in_text}`).",
+                        )
+                    )
+        elif arxiv_url_match:
+            url_id = normalize_arxiv_id(arxiv_url_match.group(1))
+            arxiv_text_match = _ARXIV_TEXT_RE.search(link_text)
+            if not arxiv_text_match:
+                if "doi:" not in lower_text:
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="REF_MISSING_IDENTIFIER",
+                            message=f"Reference `[{bracket_num}]` links to arXiv but omits `arXiv:` in link text.",
+                        )
+                    )
+            else:
+                text_id = normalize_arxiv_id(arxiv_text_match.group(1).rstrip(".,;/"))
+                if url_id != text_id:
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="ARXIV_MISMATCH",
+                            message=f"Reference `[{bracket_num}]` arXiv ID in URL (`{url_id}`) does not match link text (`{text_id}`).",
+                        )
+                    )
+        else:
+            if not lower_url.startswith("https://") and "doi:" not in lower_text and "arxiv:" not in lower_text:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="REF_MISSING_IDENTIFIER",
+                        message=f"Reference `[{bracket_num}]` needs `doi:`, `arXiv:`, or a verified `https://` canonical URL.",
+                    )
+                )
+
+        parsed_refs[bracket_num] = {
+            "line_no": line_no,
+            "link_text": link_text,
+            "url": url,
+            "doi": doi_value,
+            "arxiv": arxiv_value,
+            "year": extract_ref_year(link_text),
+            "first_author": extract_ref_author_prefix(link_text),
+            "title_guess": extract_ref_title_guess(link_text),
+        }
+
+    if ref_defs:
+        expected_seq = list(range(1, len(ref_defs) + 1))
+        if ref_defs != expected_seq:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=ref_heading_line or 1,
+                    severity="error",
+                    rule_id="REF_NOT_CONTIGUOUS",
+                    message=f"Reference numbering must be contiguous `1..N` with zero duplicates; got {ref_defs}.",
+                )
+            )
+
+    def_set = set(ref_defs)
+    cited_set = {num for _, _, num, _, _ in intext_refs}
+
+    missing_targets = sorted(cited_set - def_set)
+    if missing_targets:
+        findings.append(
+            Finding(
+                file=rel_path,
+                line=ref_heading_line or 1,
+                severity="error",
+                rule_id="BROKEN_REF_JUMP",
+                message=f"In-text citations missing from reference list: {missing_targets}.",
+            )
+        )
+
+    uncited_orphans = sorted(def_set - cited_set)
+    if uncited_orphans:
+        findings.append(
+            Finding(
+                file=rel_path,
+                line=ref_heading_line or 1,
+                severity="error",
+                rule_id="UNCITED_ORPHAN_REF",
+                message=f"Reference entries never cited in document body: {uncited_orphans}.",
+            )
+        )
+
+    for line_no, label, num, _start, _end in intext_refs:
+        target = parsed_refs.get(num)
+        if target is None:
+            continue
+        in_year = extract_intext_year(label)
+        ref_year = target.get("year")
+        if in_year is not None and ref_year is not None and in_year != ref_year:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="INTEXT_YEAR_MISMATCH",
+                    message=(
+                        f"In-text citation `[{label}](#ref-{num})` year {in_year} "
+                        f"does not match reference ({ref_year})."
+                    ),
+                )
+            )
+        in_author = extract_intext_author(label)
+        ref_author = str(target.get("first_author") or "")
+        if in_author and ref_author and not names_match(in_author, ref_author):
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="INTEXT_AUTHOR_MISMATCH",
+                    message=(
+                        f"In-text citation `[{label}](#ref-{num})` author `{in_author}` "
+                        f"does not match reference author `{ref_author}`."
+                    ),
+                )
+            )
+
+    # Layer 2: offline ledger verification
+    total_refs = len(ref_defs)
+    verified_refs = 0
+    run_ledger = bool(ref_defs) and (
+        ledger is not None
+        or tier in _GOVERNED_LEDGER_TIERS
+        or require_verified_citations
+    )
+
+    if run_ledger:
+        now = datetime.now(timezone.utc)
+        ttl = timedelta(days=max(int(cache_ttl_days), 0))
+        unverified_severity = "error" if require_verified_citations else "warning"
+        for num in ref_defs:
+            parsed = parsed_refs.get(num)
+            if parsed is None:
+                continue
+            record = match_ledger_record(
+                doi=parsed.get("doi"),
+                arxiv=parsed.get("arxiv"),
+                url=parsed.get("url"),
+                ledger=ledger,
+            )
+            line_no = int(parsed["line_no"])
+            if record is None:
+                if tier in _GOVERNED_LEDGER_TIERS or require_verified_citations:
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity=unverified_severity,
+                            rule_id="CITATION_UNVERIFIED",
+                            message=f"Reference `[{num}]` has no matching record in the citation ledger.",
+                        )
+                    )
+                continue
+
+            verified_refs += 1
+            if record.get("retracted") is True:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="CITATION_RETRACTED",
+                        message=f"Reference `[{num}]` matches a ledger record marked retracted.",
+                    )
+                )
+
+            rec_year = record.get("year")
+            ref_year = parsed.get("year")
+            if rec_year is not None and ref_year is not None:
+                try:
+                    rec_year_int = int(rec_year)
+                except (TypeError, ValueError):
+                    rec_year_int = None
+                if rec_year_int is not None and rec_year_int != ref_year:
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="CITATION_METADATA_MISMATCH",
+                            message=(
+                                f"Reference `[{num}]` year ({ref_year}) does not match "
+                                f"ledger year {rec_year_int}."
+                            ),
+                        )
+                    )
+
+            rec_author = str(record.get("first_author") or "")
+            aliases_raw = record.get("aliases") or []
+            aliases = [str(item) for item in aliases_raw] if isinstance(aliases_raw, list) else []
+            ref_author = str(parsed.get("first_author") or "")
+            if rec_author and ref_author and not names_match(ref_author, rec_author, aliases):
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="CITATION_METADATA_MISMATCH",
+                        message=(
+                            f"Reference `[{num}]` author `{ref_author}` does not match "
+                            f"ledger first author `{rec_author}`."
+                        ),
+                    )
+                )
+
+            rec_title = str(record.get("title") or "")
+            ref_title = str(parsed.get("title_guess") or parsed.get("link_text") or "")
+            if rec_title and ref_title and not titles_match(rec_title, ref_title):
+                # Also accept a match against the full link text.
+                if not titles_match(rec_title, str(parsed.get("link_text") or "")):
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="CITATION_METADATA_MISMATCH",
+                            message=f"Reference `[{num}]` title does not match the ledger title.",
+                        )
+                    )
+
+            verified_at = _parse_verified_at(record.get("verified_at"))
+            if verified_at is not None and now - verified_at > ttl:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="warning",
+                        rule_id="REF_CACHE_STALE",
+                        message=(
+                            f"Reference `[{num}]` ledger record is older than "
+                            f"{cache_ttl_days} days."
+                        ),
+                    )
+                )
+
+            published_doi = record.get("published_doi")
+            if published_doi and parsed.get("arxiv"):
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="warning",
+                        rule_id="CITATION_PUBLISHED_DOI_AVAILABLE",
+                        message=(
+                            f"Reference `[{num}]` cites arXiv while ledger reports "
+                            f"published DOI `{published_doi}`."
+                        ),
+                    )
+                )
+
+    if total_refs == 0:
+        metadata_status = "none"
+    elif ledger is not None and verified_refs == total_refs and total_refs > 0:
+        metadata_status = f"ledger-verified ({verified_refs}/{total_refs})"
+    elif ledger is not None and verified_refs > 0:
+        metadata_status = f"partial-ledger ({verified_refs}/{total_refs})"
+    else:
+        metadata_status = "unchecked (offline)"
+
+    # Layer 4: opt-in claim-audit table
+    if (
+        require_claim_audit
+        and tier in _CLAIM_AUDIT_TIERS
+        and ref_defs
+    ):
+        missing_rows = sorted(num for num in cited_set if num not in covered_refs)
+        if (not table_found) or missing_rows:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=ref_heading_line or 1,
+                    severity="error",
+                    rule_id="CLAIM_AUDIT_MISSING",
+                    message=(
+                        "Claim-audit table is missing or does not cover every cited "
+                        f"`#ref-N` entry: {missing_rows or 'no audit table'}."
+                    ),
+                )
+            )
+
+    stats: dict[str, Any] = {
+        "intext_clicks": len(intext_refs),
+        "unique_cited": len(cited_set),
+        "defined_refs": len(ref_defs),
+        "verified_refs": verified_refs,
+        "total_refs": total_refs,
+        "citation_metadata_status": metadata_status,
+    }
+    return findings, stats

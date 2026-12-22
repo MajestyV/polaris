@@ -1,0 +1,8 @@
+include plugin.json README.md LICENSE NOTICE.md .gitattributes pyproject.toml setup.py
+recursive-include assets *
+recursive-include skills *
+recursive-include agents *
+recursive-include rules *
+recursive-include evals *
+recursive-include tests *
+global-exclude __pycache__ *.py[cod] .DS_Store Thumbs.db

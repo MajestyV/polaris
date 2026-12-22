@@ -1,0 +1,17 @@
+{
+  "name": "polaris",
+  "displayName": "POLARIS",
+  "description": "Provenance-Oriented Literature, Argument, Research, Ideation & Synthesis: a creative yet fail-closed scientific research agent suite with question framing, story architecture, OTDV verified derivations, cross-stack code contracts, and zero-hallucination citations.",
+  "version": "3.0.0",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "MajestyV",
+    "url": "https://github.com/MajestyV"
+  },
+  "repository": "https://github.com/MajestyV/POLARIS",
+  "suggestedPrompts": [
+    "Use /polaris-ideate to turn my rough research idea into a falsifiable Good Question Card with competing hypotheses and a two-week pilot.",
+    "Use /polaris-compose to derive a first-principles theory spine with red-bordered black-text core equations and verifiable Springer Nature citations.",
+    "Use /polaris to run an end-to-end research loop from domain brief and literature evidence through verified theory and a calibrated manuscript story."
+  ]
+}

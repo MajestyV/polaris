@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="POLARIS">
+  <defs>
+    <linearGradient id="polaris-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="polaris-star" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer precision compass ring with >10% margin -->
+  <circle cx="128" cy="128" r="94" fill="none" stroke="url(#polaris-ring)" stroke-width="5" opacity="0.9"/>
+  <circle cx="128" cy="128" r="72" fill="none" stroke="#e53935" stroke-width="2.5" stroke-dasharray="10 8" opacity="0.85"/>
+  <!-- Diagonal minor star rays -->
+  <polygon points="128,128 176,80 144,128 176,176 128,144 80,176 112,128 80,80" fill="#0284c7" opacity="0.55"/>
+  <!-- Primary 4-point Polaris star -->
+  <polygon points="128,28 144,112 228,128 144,144 128,228 112,144 28,128 112,112" fill="url(#polaris-star)" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Crimson epistemic core -->
+  <circle cx="128" cy="128" r="11" fill="#e53935" stroke="#ffffff" stroke-width="3"/>
+</svg>

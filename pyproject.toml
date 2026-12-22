@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polaris-research"
+version = "3.0.0"
+description = "POLARIS: Provenance-Oriented Literature, Argument, Research, Ideation & Synthesis — zero-dependency scientific research skill & Antigravity plugin suite."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+  {name = "MajestyV"},
+]
+keywords = [
+  "scientific-research",
+  "academic-writing",
+  "ai4science",
+  "agent-skills",
+  "antigravity-plugin",
+  "citation-verification",
+  "derivation-verification",
+  "markdown",
+  "katex",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/MajestyV/POLARIS"
+Repository = "https://github.com/MajestyV/POLARIS"
+
+[project.scripts]
+polaris = "polaris_cli.cli:main"
+
+[tool.setuptools]
+packages = ["polaris_cli", "polaris_cli._mdspec"]
+package-dir = {"polaris_cli" = "polaris_cli", "polaris_cli._mdspec" = "skills/polaris-compose/scripts/amc_mdspec"}

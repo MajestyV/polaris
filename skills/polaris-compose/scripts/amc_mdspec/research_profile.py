@@ -1,0 +1,662 @@
+"""Zero-dependency research profile probing, scaffolding, and artifact validation for POLARIS."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+QUESTIONS_SCHEMA = "polaris.questions/v1"
+EVIDENCE_SCHEMA = "polaris.evidence/v1"
+VALID_PROVENANCE = frozenset({"EXTRACTED", "INFERRED", "AMBIGUOUS", "UNKNOWN"})
+VALID_SUPPORT = frozenset(
+    {
+        "explicit_agreement",
+        "strong_agreement",
+        "agreement",
+        "nuanced_agreement",
+        "possibly_agreement",
+        "lack_of_evidence",
+        "possibly_contradiction",
+        "nuanced_contradiction",
+        "contradiction",
+        "strong_contradiction",
+        "explicit_contradiction",
+        "source_backed",
+        "advisory",
+    }
+)
+GRADUATED_CARD_FIELDS = (
+    "working_title",
+    "research_question",
+    "why_it_matters",
+    "core_assumption_challenged",
+    "competing_hypotheses",
+    "discriminating_test",
+    "falsifier",
+    "two_week_pilot",
+    "strongest_rejection_risk",
+)
+
+_OPTIONAL_ADAPTERS: tuple[tuple[str, str, str], ...] = (
+    ("mineru", "mineru", "Escalation PDF parser for dense LaTeX equations, scanned/Chinese PDFs, and complex tables"),
+    ("scansci-pdf", "scansci-pdf", "Optional institutional/Chinese literature fetcher (enforce legal_only)"),
+    ("paper-qa", "pqa", "Optional pre-writing multi-PDF synthesis and contracrow claim-conditioned contradiction tester"),
+    ("graphify", "graphify", "Optional 0-LLM tree-sitter AST code graph (--code-only) and opt-in note analogy graph"),
+    ("graphify-mcp", "graphify-mcp", "Optional MCP stdio server for local Graphify code/note graph"),
+    ("lightrag", "lightrag-server", "Optional external user-managed service for >200-paper corpora (require 127.0.0.1 + API key)"),
+    ("uv", "uv", "Fast Python runner used by installed Antigravity scientific-literature skills"),
+    ("grok", "grok", "Optional dual-model adversarial review counterpart via /gemini-grok-collab"),
+)
+
+_ANTIGRAVITY_LIT_SKILLS: tuple[str, ...] = (
+    "literature-search-openalex",
+    "literature-search-arxiv",
+    "pubmed-database",
+    "paper-finder",
+    "paper-processing",
+    "citation-checker",
+)
+
+_WIDE_BIND_HOSTS = frozenset({"", "0.0.0.0", "::", "*"})
+_LIGHTRAG_KEYS = frozenset(
+    {
+        "LLM_BINDING",
+        "EMBEDDING_BINDING",
+        "LLM_BINDING_HOST",
+        "EMBEDDING_BINDING_HOST",
+    }
+)
+
+
+def _strip_quotes_and_comment(raw: str) -> str:
+    """Parse a dotenv/YAML/TOML scalar value, handling quotes and trailing `# comments`."""
+    s = raw.strip()
+    if not s:
+        return ""
+    if s[0] in ("'", '"'):
+        quote = s[0]
+        out: list[str] = []
+        escaped = False
+        for ch in s[1:]:
+            if escaped:
+                out.append(ch)
+                escaped = False
+                continue
+            if ch == "\\" and quote == '"':
+                escaped = True
+                continue
+            if ch == quote:
+                return "".join(out)
+            out.append(ch)
+        return "".join(out).strip()
+    # Unquoted scalar: drop trailing `# comment` when preceded by whitespace or at start.
+    if s.startswith("#"):
+        return ""
+    return re.split(r"\s+#", s, maxsplit=1)[0].strip()
+
+
+def _parse_dotenv(text: str) -> dict[str, str]:
+    """Parse KEY=VALUE lines from a `.env` file using pure stdlib."""
+    parsed: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        if "=" not in line:
+            continue
+        key, raw_val = line.split("=", 1)
+        key = key.strip()
+        if not key:
+            continue
+        parsed[key] = _strip_quotes_and_comment(raw_val)
+    return parsed
+
+
+def _parse_bool_flag(raw: Any) -> bool | None:
+    if isinstance(raw, bool):
+        return raw
+    if raw is None:
+        return None
+    s = str(raw).strip().lower()
+    if s in ("true", "1", "yes", "on"):
+        return True
+    if s in ("false", "0", "no", "off"):
+        return False
+    return None
+
+
+def _is_populated(value: Any) -> bool:
+    """Return True only when a field contains meaningful non-whitespace data."""
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, list):
+        return len(value) > 0 and all(_is_populated(item) for item in value)
+    if isinstance(value, dict):
+        return len(value) > 0
+    return bool(value)
+
+
+def _check_lightrag_env_security(
+    repo_root: Path,
+    *,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> list[str]:
+    """Warn if LightRAG config/env binds wide (or omits HOST, defaulting to 0.0.0.0) without auth."""
+    warnings: list[str] = []
+    active_env = os.environ if env is None else env
+
+    env_files: list[Path] = []
+    seen_paths: set[Path] = set()
+    for base in (repo_root, cwd):
+        if base is None:
+            continue
+        candidate = (base / ".env").resolve()
+        if candidate not in seen_paths and candidate.is_file():
+            seen_paths.add(candidate)
+            env_files.append(candidate)
+
+    inspected_lightrag_file = False
+    for env_file in env_files:
+        try:
+            text = env_file.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        kv = _parse_dotenv(text)
+        has_marker = any(k.startswith("LIGHTRAG") or k in _LIGHTRAG_KEYS for k in kv)
+        if not has_marker:
+            continue
+        inspected_lightrag_file = True
+        host_explicit = ("LIGHTRAG_HOST" in kv) or ("HOST" in kv) or bool(
+            (active_env.get("LIGHTRAG_HOST") or active_env.get("HOST") or "").strip()
+        )
+        effective_host = (
+            kv.get("LIGHTRAG_HOST")
+            if "LIGHTRAG_HOST" in kv
+            else kv.get("HOST")
+            if "HOST" in kv
+            else (active_env.get("LIGHTRAG_HOST") or active_env.get("HOST") or "")
+        )
+        effective_host = (effective_host or "").strip()
+        has_auth = bool((kv.get("LIGHTRAG_API_KEY") or active_env.get("LIGHTRAG_API_KEY") or "").strip()) or bool(
+            (kv.get("AUTH_ACCOUNTS") or active_env.get("AUTH_ACCOUNTS") or "").strip()
+        )
+        if effective_host in _WIDE_BIND_HOSTS and not has_auth:
+            if not host_explicit or not effective_host:
+                warnings.append(
+                    f"{env_file.as_posix()} configures LightRAG without an explicit local HOST (upstream defaults to 0.0.0.0) "
+                    "and without LIGHTRAG_API_KEY/AUTH_ACCOUNTS; set HOST=127.0.0.1 and an API key."
+                )
+            else:
+                warnings.append(
+                    f"{env_file.as_posix()} binds LightRAG on {effective_host} without LIGHTRAG_API_KEY/AUTH_ACCOUNTS; "
+                    "bind HOST=127.0.0.1 or configure authentication."
+                )
+
+    if not inspected_lightrag_file:
+        has_env_marker = any(
+            k.startswith("LIGHTRAG_") and k not in ("LIGHTRAG_API_KEY",) for k in active_env
+        )
+        if has_env_marker:
+            effective_host = (active_env.get("LIGHTRAG_HOST") or active_env.get("HOST") or "").strip()
+            has_auth = bool((active_env.get("LIGHTRAG_API_KEY") or "").strip()) or bool(
+                (active_env.get("AUTH_ACCOUNTS") or "").strip()
+            )
+            if effective_host in _WIDE_BIND_HOSTS and not has_auth:
+                shown = effective_host or "0.0.0.0 (implicit default)"
+                warnings.append(
+                    f"Process environment sets LightRAG variables with host={shown} and no LIGHTRAG_API_KEY/AUTH_ACCOUNTS; "
+                    "bind LIGHTRAG_HOST=127.0.0.1 and set an API key."
+                )
+
+    return warnings
+
+
+def _extract_scansci_fields_from_file(path: Path) -> tuple[str | None, bool | None]:
+    """Read `download_strategy` and `scihub_enabled` from a ScanSci JSON/YAML/TOML config file."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None, None
+
+    strategy: str | None = None
+    scihub: bool | None = None
+
+    if path.suffix.lower() == ".json":
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, dict):
+            # Look at top level and common nested section names.
+            dicts: list[dict[str, Any]] = [data]
+            for sec in ("download", "downloads", "scansci", "settings", "policy"):
+                if isinstance(data.get(sec), dict):
+                    dicts.append(data[sec])
+            for d in dicts:
+                if strategy is None and d.get("download_strategy") is not None:
+                    strategy = str(d["download_strategy"]).strip()
+                if scihub is None and d.get("scihub_enabled") is not None:
+                    scihub = _parse_bool_flag(d["scihub_enabled"])
+                if strategy is None and _parse_bool_flag(d.get("legal_only")) is True:
+                    strategy = "legal_only"
+            return strategy, scihub
+
+    # YAML / TOML / INI-style line parser (pure stdlib, works on Python 3.10+ without tomllib).
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m_strat = re.match(r"^(?:download_strategy)\s*[:=]\s*(.+)$", line, re.IGNORECASE)
+        if m_strat:
+            strategy = _strip_quotes_and_comment(m_strat.group(1))
+            continue
+        m_sci = re.match(r"^(?:scihub_enabled)\s*[:=]\s*(.+)$", line, re.IGNORECASE)
+        if m_sci:
+            scihub = _parse_bool_flag(_strip_quotes_and_comment(m_sci.group(1)))
+            continue
+        m_leg = re.match(r"^(?:legal_only)\s*[:=]\s*(.+)$", line, re.IGNORECASE)
+        if m_leg and strategy is None:
+            if _parse_bool_flag(_strip_quotes_and_comment(m_leg.group(1))) is True:
+                strategy = "legal_only"
+    return strategy, scihub
+
+
+def _check_scansci_compliance(
+    repo_root: Path,
+    *,
+    binary_available: bool,
+    home_dir: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    """Inspect ScanSci config/env offline so `legal_only` is genuinely verified when present."""
+    active_env = os.environ if env is None else env
+    home = home_dir or Path.home()
+
+    candidates: list[Path] = []
+    explicit_cfg = (active_env.get("SCANSCI_CONFIG") or "").strip()
+    if explicit_cfg:
+        candidates.append(Path(explicit_cfg).expanduser())
+    for name in (
+        "scansci.json",
+        "scansci.yaml",
+        "scansci.yml",
+        "scansci.toml",
+        ".scansci.json",
+        ".scansci.yaml",
+        ".scansci.yml",
+        ".scansci.toml",
+    ):
+        candidates.append(repo_root / name)
+    for rel in (
+        Path(".config") / "scansci-pdf" / "config.json",
+        Path(".config") / "scansci-pdf" / "config.yaml",
+        Path(".config") / "scansci-pdf" / "config.yml",
+        Path(".config") / "scansci-pdf" / "config.toml",
+        Path(".scansci") / "config.json",
+        Path(".scansci") / "config.yaml",
+        Path(".scansci") / "config.yml",
+        Path(".scansci") / "config.toml",
+        Path(".scansci-pdf") / "config.json",
+        Path(".scansci-pdf") / "config.yaml",
+        Path(".scansci-pdf") / "config.yml",
+        Path(".scansci-pdf") / "config.toml",
+    ):
+        candidates.append(home / rel)
+
+    checked_sources: list[str] = []
+    effective_strategy: str | None = None
+    effective_scihub: bool | None = None
+
+    seen: set[Path] = set()
+    for cfg in candidates:
+        resolved = cfg.resolve()
+        if resolved in seen or not resolved.is_file():
+            continue
+        seen.add(resolved)
+        checked_sources.append(resolved.as_posix())
+        strat, sci = _extract_scansci_fields_from_file(resolved)
+        if strat is not None and effective_strategy is None:
+            effective_strategy = strat
+        if sci is not None and effective_scihub is None:
+            effective_scihub = sci
+
+    # Process environment overrides config files.
+    env_strategy = (active_env.get("SCANSCI_DOWNLOAD_STRATEGY") or "").strip()
+    if env_strategy:
+        checked_sources.append("env:SCANSCI_DOWNLOAD_STRATEGY")
+        effective_strategy = env_strategy
+    env_scihub = _parse_bool_flag(active_env.get("SCANSCI_SCIHUB_ENABLED"))
+    if env_scihub is not None:
+        checked_sources.append("env:SCANSCI_SCIHUB_ENABLED")
+        effective_scihub = env_scihub
+    env_legal = _parse_bool_flag(active_env.get("SCANSCI_LEGAL_ONLY"))
+    if env_legal is not None:
+        checked_sources.append("env:SCANSCI_LEGAL_ONLY")
+        if env_legal and effective_strategy is None:
+            effective_strategy = "legal_only"
+        elif not env_legal and effective_strategy is None:
+            effective_strategy = "non_legal_only"
+
+    warnings: list[str] = []
+    if effective_scihub is True:
+        warnings.append(
+            "ScanSci configuration enables grey sources (`scihub_enabled=true`); set `scihub_enabled=false` and `download_strategy=legal_only`."
+        )
+    if effective_strategy is not None and effective_strategy.lower() != "legal_only":
+        warnings.append(
+            f"ScanSci `download_strategy` is `{effective_strategy}` instead of `legal_only`; set `download_strategy=legal_only`."
+        )
+    if binary_available and not warnings and (effective_strategy or "").lower() != "legal_only":
+        warnings.append(
+            "`scansci-pdf` is installed on PATH without a verified `download_strategy=legal_only` config/env "
+            "(upstream defaults permit grey sources); configure `download_strategy: legal_only` and `scihub_enabled: false`."
+        )
+
+    if warnings:
+        status = "non_compliant"
+    elif (effective_strategy or "").lower() == "legal_only":
+        status = "verified_legal_only"
+    elif not binary_available:
+        status = "not_installed_default_legal_only"
+    else:
+        status = "unverified"
+
+    policy_info = {
+        "default": "legal_only",
+        "status": status,
+        "scansci_binary_available": binary_available,
+        "effective_strategy": effective_strategy,
+        "scihub_enabled": effective_scihub,
+        "checked_sources": checked_sources,
+    }
+    return policy_info, warnings
+
+
+def validate_research_artifacts(repo_root: Path) -> dict[str, Any]:
+    """Validate optional project-local `.amc/research/` artifacts without failing when absent."""
+    research_dir = repo_root / ".amc" / "research"
+    info: dict[str, Any] = {
+        "dir": research_dir.as_posix(),
+        "present": research_dir.is_dir(),
+        "valid": True,
+        "files": {},
+        "errors": [],
+        "warnings": [],
+    }
+    if not research_dir.is_dir():
+        return info
+
+    for name in ("domain-brief.md", "story.md"):
+        p = research_dir / name
+        info["files"][name] = {"present": p.is_file()}
+
+    q_path = research_dir / "questions.json"
+    info["files"]["questions.json"] = {"present": q_path.is_file(), "valid": True, "cards": 0}
+    if q_path.is_file():
+        try:
+            q_data = json.loads(q_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            info["valid"] = False
+            info["files"]["questions.json"]["valid"] = False
+            info["errors"].append(f".amc/research/questions.json invalid JSON: {exc}")
+        else:
+            if not isinstance(q_data, dict) or q_data.get("schema") != QUESTIONS_SCHEMA:
+                info["valid"] = False
+                info["files"]["questions.json"]["valid"] = False
+                info["errors"].append(f".amc/research/questions.json schema must be `{QUESTIONS_SCHEMA}`.")
+            else:
+                cards = q_data.get("cards", [])
+                if not isinstance(cards, list):
+                    info["valid"] = False
+                    info["files"]["questions.json"]["valid"] = False
+                    info["errors"].append(".amc/research/questions.json `cards` must be a list.")
+                else:
+                    info["files"]["questions.json"]["cards"] = len(cards)
+                    for idx, card in enumerate(cards):
+                        if not isinstance(card, dict):
+                            info["valid"] = False
+                            info["files"]["questions.json"]["valid"] = False
+                            info["errors"].append(f"questions.json cards[{idx}] must be an object.")
+                            continue
+                        status = str(card.get("status", "candidate")).strip().lower()
+                        if status == "graduated":
+                            missing = [
+                                field
+                                for field in GRADUATED_CARD_FIELDS
+                                if not _is_populated(card.get(field))
+                            ]
+                            hyps = card.get("competing_hypotheses")
+                            valid_hyps = (
+                                isinstance(hyps, list)
+                                and len([h for h in hyps if isinstance(h, str) and h.strip()]) >= 2
+                            )
+                            if not valid_hyps and "competing_hypotheses" not in missing:
+                                missing.append("competing_hypotheses(list>=2)")
+                            if missing:
+                                info["valid"] = False
+                                info["files"]["questions.json"]["valid"] = False
+                                info["errors"].append(
+                                    f"questions.json graduated card[{idx}] missing required fields: {', '.join(missing)}."
+                                )
+
+    e_path = research_dir / "evidence.json"
+    info["files"]["evidence.json"] = {"present": e_path.is_file(), "valid": True, "entries": 0}
+    if e_path.is_file():
+        try:
+            e_data = json.loads(e_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            info["valid"] = False
+            info["files"]["evidence.json"]["valid"] = False
+            info["errors"].append(f".amc/research/evidence.json invalid JSON: {exc}")
+        else:
+            if not isinstance(e_data, dict) or e_data.get("schema") != EVIDENCE_SCHEMA:
+                info["valid"] = False
+                info["files"]["evidence.json"]["valid"] = False
+                info["errors"].append(f".amc/research/evidence.json schema must be `{EVIDENCE_SCHEMA}`.")
+            else:
+                entries = e_data.get("entries", [])
+                if not isinstance(entries, list):
+                    info["valid"] = False
+                    info["files"]["evidence.json"]["valid"] = False
+                    info["errors"].append(".amc/research/evidence.json `entries` must be a list.")
+                else:
+                    info["files"]["evidence.json"]["entries"] = len(entries)
+                    for idx, item in enumerate(entries):
+                        if not isinstance(item, dict):
+                            info["valid"] = False
+                            info["files"]["evidence.json"]["valid"] = False
+                            info["errors"].append(f"evidence.json entries[{idx}] must be an object.")
+                            continue
+                        prov = str(item.get("provenance", "")).strip().upper()
+                        if prov not in VALID_PROVENANCE:
+                            info["valid"] = False
+                            info["files"]["evidence.json"]["valid"] = False
+                            info["errors"].append(
+                                f"evidence.json entries[{idx}] provenance `{prov}` must be one of {sorted(VALID_PROVENANCE)}."
+                            )
+                        if prov == "EXTRACTED" and not str(item.get("locator", "")).strip():
+                            info["valid"] = False
+                            info["files"]["evidence.json"]["valid"] = False
+                            info["errors"].append(
+                                f"evidence.json entries[{idx}] with provenance EXTRACTED requires a non-empty `locator`."
+                            )
+                        support = item.get("support")
+                        if support is not None and str(support) not in VALID_SUPPORT:
+                            info["warnings"].append(
+                                f"evidence.json entries[{idx}] uses non-standard support label `{support}`."
+                            )
+
+    return info
+
+
+def probe_research_environment(
+    repo_root: Path,
+    *,
+    config_root: Path | None = None,
+    home_dir: Path | None = None,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    which_fn: Any = None,
+) -> dict[str, Any]:
+    """Read-only probe of optional research skills, CLIs, credentials presence, and safety posture."""
+    home = home_dir or Path.home()
+    cfg_root = config_root or (home / ".gemini" / "config")
+    active_env = os.environ if env is None else env
+    resolver = which_fn or shutil.which
+
+    lit_skills_dir = cfg_root / "plugins" / "scientific-literature" / "skills"
+    installed_lit: dict[str, bool] = {}
+    for skill_name in _ANTIGRAVITY_LIT_SKILLS:
+        underscore_name = skill_name.replace("-", "_")
+        found = (lit_skills_dir / skill_name / "SKILL.md").is_file() or (
+            lit_skills_dir / underscore_name / "SKILL.md"
+        ).is_file()
+        installed_lit[skill_name] = found
+
+    adapters: dict[str, dict[str, Any]] = {}
+    for label, binary, purpose in _OPTIONAL_ADAPTERS:
+        resolved = resolver(binary)
+        adapters[label] = {
+            "binary": binary,
+            "available": resolved is not None,
+            "path": Path(resolved).as_posix() if resolved else None,
+            "purpose": purpose,
+        }
+
+    parse_ladder = ["paper-processing (default built-in)"]
+    if adapters["mineru"]["available"]:
+        parse_ladder.append("mineru CLI (available for dense formulas/scans/Chinese PDFs)")
+    else:
+        parse_ladder.append("mineru CLI (not installed; optional escalation)")
+
+    security_warnings = _check_lightrag_env_security(
+        repo_root,
+        cwd=cwd if cwd is not None else Path.cwd(),
+        env=active_env,
+    )
+    download_policy, compliance_warnings = _check_scansci_compliance(
+        repo_root,
+        binary_available=bool(adapters["scansci-pdf"]["available"]),
+        home_dir=home,
+        env=active_env,
+    )
+    artifacts = validate_research_artifacts(repo_root)
+
+    return {
+        "profile": "research",
+        "offline_core_intact": True,
+        "antigravity_scientific_literature": installed_lit,
+        "credentials_present": {
+            "OPENALEX_API_KEY": bool(active_env.get("OPENALEX_API_KEY")),
+        },
+        "optional_adapters": adapters,
+        "parse_ladder": parse_ladder,
+        "download_policy_default": "legal_only (OA/preprint/institutional entitlement; grey sources disabled by default)",
+        "download_policy": download_policy,
+        "research_artifacts": artifacts,
+        "security_warnings": security_warnings,
+        "compliance_warnings": compliance_warnings,
+    }
+
+
+def scaffold_research_workspace(
+    repo_root: Path,
+    *,
+    topic: str | None = None,
+    force: bool = False,
+) -> list[Path]:
+    """Create starter `.amc/research/` workspace files with valid schemas and Unix LF."""
+    from .scaffold import write_lf
+
+    research_dir = repo_root / ".amc" / "research"
+    research_dir.mkdir(parents=True, exist_ok=True)
+    title = (topic or "Untitled Research Investigation").strip()
+
+    domain_brief = (
+        f"# Domain Brief: {title}\n\n"
+        "## Scope & Constraints\n\n"
+        "- Field / subfield: <declare>\n"
+        "- Working mode: Mentor | Reviewer | Collaborator | Grant\n"
+        "- Available resources & hard constraints: <declare>\n\n"
+        "## Evidence Ledger\n\n"
+        "- **Source-backed:** (none yet — run retrieval before claiming literature gaps)\n"
+        "- **Inference:** (label every synthesis explicitly)\n"
+        "- **Unknown / needs verification:** (list claims requiring primary full-text check)\n\n"
+        "## Source Audit\n\n"
+        "| Claim | Source / Identifier | Depth Read (full-text / abstract-only) | Directly Supported? |\n"
+        "| --- | --- | --- | --- |\n"
+        "| Replace before graduating a question card | Pending | pending | pending |\n"
+    )
+
+    questions_payload = {
+        "schema": QUESTIONS_SCHEMA,
+        "topic": title,
+        "cards": [
+            {
+                "id": "Q1",
+                "status": "candidate",
+                "working_title": f"Candidate question for {title}",
+                "research_question": "State a sharp, falsifiable scientific question.",
+                "why_it_matters": "State theoretical or practical stake.",
+                "core_assumption_challenged": "Name the default assumption attacked.",
+                "competing_hypotheses": ["H1: ...", "H2: ..."],
+                "discriminating_test": "Name the observation or experiment separating H1 vs H2.",
+                "falsifier": "State what result kills this question.",
+                "two_week_pilot": "Minimal 2-week test with decision gate.",
+                "strongest_rejection_risk": "Strongest desk-reject or reviewer objection.",
+                "provenance_seeds": [],
+            }
+        ],
+        "killed_candidates": [],
+    }
+
+    evidence_payload = {
+        "schema": EVIDENCE_SCHEMA,
+        "topic": title,
+        "note": "Advisory evidence candidate pool only. Never copy directly into ## References; verify identifiers into .amc/citations.json first.",
+        "entries": [],
+    }
+
+    story_md = (
+        f"# Story Framing: {title}\n\n"
+        "> Priority hierarchy: Evidence integrity > Claim calibration > Research argument > Narrative arc > Style.\n\n"
+        "## Audience Contract\n\n"
+        "- **Editor:** Why this contribution matters now.\n"
+        "- **Reviewer:** Why every claim is warranted by evidence, controls, and qualifiers.\n"
+        "- **Field reader:** The single change in what they can think, measure, predict, or build.\n\n"
+        "## Best Honest Story (6-Beat Resolved Tension)\n\n"
+        "1. Field belief or need:\n"
+        "2. Important gap:\n"
+        "3. Decisive approach:\n"
+        "4. Clarifying evidence:\n"
+        "5. Calibrated claim/model:\n"
+        "6. Scoped consequence:\n\n"
+        "## Evidence Map\n\n"
+        "| Claim | Verb Strength (1-5) | Orthogonal Qualifiers (Mechanism / Generality / Application) | Evidence & Locator | Caveat |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| Pending | 1 (suggests) | none | Pending | Pending |\n"
+    )
+
+    targets: list[tuple[Path, str]] = [
+        (research_dir / "domain-brief.md", domain_brief),
+        (research_dir / "questions.json", json.dumps(questions_payload, indent=2, ensure_ascii=False) + "\n"),
+        (research_dir / "evidence.json", json.dumps(evidence_payload, indent=2, ensure_ascii=False) + "\n"),
+        (research_dir / "story.md", story_md),
+    ]
+    written: list[Path] = []
+    for path, content in targets:
+        if path.exists() and not force:
+            continue
+        write_lf(path, content, force=True)
+        written.append(path)
+    return written
