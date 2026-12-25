@@ -54,6 +54,12 @@ write directly to `## References` or `.amc/citations.json`.
    reads instead of dumping entire PDFs into context. Never invoke MinerU
    `--remote` without explicit user consent.
 
+```bash
+polaris adapter parse-escalate paper.pdf --reason dense-math --json
+polaris adapter parse-escalate paper.pdf --remote --allow-remote --json
+polaris adapter parse-escalate --ingest mineru-out/content_list.json --doc-id paper-001 --json
+```
+
 ### 2. Legal Paper Acquisition (`scansci-pdf` Boundary)
 
 Default downloads use `paper-finder` (legal OA/preprint). If optional
@@ -64,6 +70,12 @@ institutional WebVPN/CARSI/EZProxy/TDM channels:
 - Present candidate queues and wait for user confirmation before batch
   downloads.
 - Record the exact acquisition source in `.amc/research/evidence.json`.
+
+```bash
+polaris adapter scansci-queue --emit-safe-config scansci.yaml --json
+polaris adapter scansci-queue --add 10.1000/example --repo-root . --json
+polaris adapter scansci-queue --execute --confirm --repo-root . --json
+```
 
 ### 3. Claim-Conditioned Contradiction Discovery (`paper-qa` / `contracrow`)
 
@@ -81,6 +93,11 @@ it as a two-step creative workflow:
    lenses. Post-draft manuscript citations still belong strictly to
    `/polaris-compose` `.amc/citations.json` and `citation-checker`.
 
+```bash
+polaris adapter contracrow --paper-dir papers --claim "Claim text here." --json
+polaris adapter contracrow --ingest contracrow-results.json --repo-root . --json
+```
+
 ### 4. Structural Surprise Seeding (`graphify`)
 
 - Never use `graphify` (`pypdf` extra) as the raw PDF parser for papers.
@@ -92,3 +109,9 @@ it as a two-step creative workflow:
   `provenance_seeds` in `questions.json`. Neither `INFERRED` nor `AMBIGUOUS`
   bridges may be cited as literature evidence; they may only seed hypotheses
   or verification queries.
+
+```bash
+polaris adapter note-graph notes --mode local-links --ingest-to-evidence --json
+polaris adapter note-graph notes --mode graphify --opt-in --execute --json
+polaris adapter note-graph --ingest-graph note-graph.json --repo-root . --json
+```

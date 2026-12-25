@@ -41,6 +41,7 @@ two modes remain genuinely ambiguous after reading the prompt.
 | Paper or report draft, method triad, results tables | `manuscript` | [manuscript.md](./references/manuscript.md) |
 | Adversarial audit, unified claim-strength, failure modes | `review` | [review.md](./references/review.md) |
 | Lint, verify, scaffold, doctor, fix, export, research-init | `cli` | this file, then [polaris.py](./scripts/polaris.py) |
+| Optional adapters, note-graph, LightRAG falsifier | `adapter` / `eval-rag` | [adapters-guide.md](./references/adapters-guide.md) |
 
 The optional second hop is [domain-fluency.md](./references/domain-fluency.md).
 Rendering rules live in [authoring-katex.md](./references/authoring-katex.md).
@@ -105,6 +106,7 @@ Plain text (non-MD):  （FirstAuthor，et al. Year） / (FirstAuthor, et al. Yea
 | `WRITING_*`, manuscript structure, figure-as-argument | [manuscript.md](./references/manuscript.md) |
 | Unified claim-strength scale, silent approximation, review pass | [review.md](./references/review.md) |
 | License provenance, absorbed sources | [absorption-map.md](./references/absorption-map.md) |
+| Optional `adapter` / `eval-rag` commands | [adapters-guide.md](./references/adapters-guide.md) |
 
 ## Mandatory Pre-Delivery CLI Gate
 
@@ -117,6 +119,7 @@ backward-compatible `scripts/amc.py`) support every subcommand below:
 # macOS / native Linux / WSL2 (standalone or installed)
 python3 scripts/polaris.py doctor --strict
 python3 scripts/polaris.py doctor --profile research
+python3 scripts/polaris.py adapter status --json
 python3 scripts/polaris.py verify-citations path/to/doc.md --online --strict
 python3 scripts/polaris.py verify-derivation path/to/theory.md --exec-sidecar --strict
 python3 scripts/polaris.py lint path/to/doc.md --strict --require-verified-citations --require-claim-audit --require-verified-derivations
@@ -127,5 +130,9 @@ python3 scripts/polaris.py fix path/to/doc.md --dry-run
 # Native Windows PowerShell
 python scripts\polaris.py doctor --strict
 python scripts\polaris.py doctor --profile research
-python scripts\polaris.py lint path\to\doc.md --strict
+python scripts\polaris.py adapter status --json
+python scripts\polaris.py verify-citations path\to\doc.md --online --strict
+python scripts\polaris.py verify-derivation path\to\theory.md --exec-sidecar --strict
+python scripts\polaris.py lint path\to\doc.md --strict --require-verified-citations --require-claim-audit --require-verified-derivations
+python scripts\polaris.py fix path\to\doc.md --dry-run
 ```

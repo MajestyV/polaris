@@ -779,6 +779,331 @@ def _cmd_export_bib(args: argparse.Namespace) -> int:
     return 0
 
 
+def _repo_root_from_args(args: argparse.Namespace, start: Path | None = None) -> Path:
+    raw = getattr(args, "repo_root", None)
+    if raw:
+        return Path(raw).resolve()
+    return detect_repo_root(start)
+
+
+def _emit_payload(payload: dict[str, Any], *, as_json: bool) -> None:
+    if as_json:
+        sys.stdout.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+        return
+    lines = [f"ok: {payload.get('ok')}"]
+    for key in (
+        "adapter",
+        "adapter_command",
+        "mode",
+        "run_mode",
+        "decision",
+        "path",
+        "error",
+    ):
+        if payload.get(key) not in (None, ""):
+            lines.append(f"{key}: {payload[key]}")
+    if payload.get("security_warnings"):
+        for warn in payload["security_warnings"]:
+            lines.append(f"security_warning: {warn}")
+    if payload.get("compliance_warnings"):
+        for warn in payload["compliance_warnings"]:
+            lines.append(f"compliance_warning: {warn}")
+    sys.stdout.write("\n".join(lines) + "\n")
+
+
+def _payload_exit(payload: dict[str, Any]) -> int:
+    return 0 if payload.get("ok", False) else 1
+
+
+def _cmd_adapter(args: argparse.Namespace) -> int:
+    from .adapters import (
+        build_scansci_queue,
+        emit_safe_scansci_config,
+        execute_scansci_queue,
+        extract_candidate_claims,
+        ingest_contracrow_results,
+        ingest_mineru_content_list,
+        ingest_note_graph_bridges,
+        plan_or_run_code_graph,
+        plan_or_run_contracrow,
+        plan_or_run_note_graph,
+        run_mineru_escalation,
+    )
+    from .research_profile import probe_research_environment
+
+    command = getattr(args, "adapter_command", None)
+    repo_root = _repo_root_from_args(args)
+    as_json = bool(getattr(args, "json", False))
+
+    try:
+        if command == "status":
+            probe = probe_research_environment(repo_root)
+            payload = {
+                "ok": not probe.get("security_warnings") and not probe.get("compliance_warnings"),
+                "adapter_command": "status",
+                "repo_root": repo_root.as_posix(),
+                "optional_adapters": probe.get("optional_adapters"),
+                "parse_ladder": probe.get("parse_ladder"),
+                "download_policy": probe.get("download_policy"),
+                "download_policy_default": probe.get("download_policy_default"),
+                "research_artifacts": probe.get("research_artifacts"),
+                "security_warnings": probe.get("security_warnings") or [],
+                "compliance_warnings": probe.get("compliance_warnings") or [],
+            }
+            if as_json:
+                sys.stdout.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+            else:
+                adapters = payload.get("optional_adapters") or {}
+                avail = [name for name, info in adapters.items() if isinstance(info, dict) and info.get("available")]
+                missing = [name for name, info in adapters.items() if isinstance(info, dict) and not info.get("available")]
+                lines = [
+                    f"ok: {payload['ok']}",
+                    f"repo_root: {payload['repo_root']}",
+                    f"adapters_available: {', '.join(avail) if avail else 'none'}",
+                    f"adapters_optional_absent: {', '.join(missing) if missing else 'none'}",
+                    f"download_policy_default: {payload.get('download_policy_default')}",
+                ]
+                for warn in payload["security_warnings"]:
+                    lines.append(f"security_warning: {warn}")
+                for warn in payload["compliance_warnings"]:
+                    lines.append(f"compliance_warning: {warn}")
+                sys.stdout.write("\n".join(lines) + "\n")
+            return 0 if (not getattr(args, "strict", False) or payload["ok"]) else 1
+
+        if command == "parse-escalate":
+            if args.ingest:
+                if not args.doc_id:
+                    print("error: --doc-id is required with --ingest", file=sys.stderr)
+                    return 2
+                payload = ingest_mineru_content_list(
+                    Path(args.ingest),
+                    repo_root=repo_root,
+                    doc_id=args.doc_id,
+                    tier=args.tier,
+                )
+            else:
+                if not args.input_path:
+                    print("error: input_path is required unless --ingest is set", file=sys.stderr)
+                    return 2
+                payload = run_mineru_escalation(
+                    Path(args.input_path),
+                    output_dir=Path(args.output_dir) if args.output_dir else None,
+                    backend=args.backend,
+                    remote=bool(args.remote),
+                    allow_remote=bool(args.allow_remote),
+                    reason=args.reason,
+                    execute=bool(args.execute),
+                )
+            payload.setdefault("adapter_command", "parse-escalate")
+            _emit_payload(payload, as_json=as_json)
+            return _payload_exit(payload)
+
+        if command == "scansci-queue":
+            payload: dict[str, Any] = {"ok": True, "adapter_command": "scansci-queue", "steps": []}
+            if args.emit_safe_config:
+                written = emit_safe_scansci_config(Path(args.emit_safe_config), force=bool(args.force))
+                payload["steps"].append({"action": "emit-safe-config", "path": written.as_posix()})
+                payload["safe_config"] = written.as_posix()
+            if args.add:
+                queued = build_scansci_queue(
+                    repo_root,
+                    identifiers=list(args.add),
+                    source_channel=args.channel,
+                    queue_path=Path(args.queue_file) if args.queue_file else None,
+                    force=bool(args.force),
+                )
+                payload["steps"].append({"action": "build-queue", "result": queued})
+                payload["queue"] = queued
+                if not queued.get("ok", False):
+                    payload["ok"] = False
+                    payload["error"] = queued.get("error")
+            if args.execute or args.confirm or (args.queue_file and not args.add and not args.emit_safe_config):
+                executed = execute_scansci_queue(
+                    repo_root,
+                    queue_path=Path(args.queue_file) if args.queue_file else None,
+                    confirm=bool(args.confirm),
+                    extra_args=list(args.extra_arg) if args.extra_arg else None,
+                    output_dir=Path(args.output_dir) if args.output_dir else None,
+                    execute=bool(args.execute),
+                    cwd=Path.cwd(),
+                )
+                payload["steps"].append({"action": "execute-queue", "result": executed})
+                payload["execution"] = executed
+                if not executed.get("ok", False):
+                    payload["ok"] = False
+                    payload["error"] = executed.get("error")
+            if not payload["steps"]:
+                print(
+                    "error: scansci-queue requires --emit-safe-config, --add, --queue-file, --confirm, and/or --execute",
+                    file=sys.stderr,
+                )
+                return 2
+            _emit_payload(payload, as_json=as_json)
+            return _payload_exit(payload)
+
+        if command == "contracrow":
+            if args.ingest:
+                payload = ingest_contracrow_results(Path(args.ingest), repo_root=repo_root)
+            else:
+                if not args.paper_dir:
+                    print("error: --paper-dir is required unless --ingest is set", file=sys.stderr)
+                    return 2
+                claims = extract_candidate_claims(
+                    repo_root,
+                    explicit_claims=list(args.claim) if args.claim else None,
+                    claims_file=Path(args.claims_file) if args.claims_file else None,
+                )
+                payload = plan_or_run_contracrow(
+                    repo_root,
+                    paper_dir=Path(args.paper_dir),
+                    claims=claims,
+                    execute=bool(args.execute),
+                )
+            payload.setdefault("adapter_command", "contracrow")
+            _emit_payload(payload, as_json=as_json)
+            return _payload_exit(payload)
+
+        if command == "code-graph":
+            payload = plan_or_run_code_graph(
+                repo_root,
+                target_dir=Path(args.target_dir) if args.target_dir else None,
+                spec_paths=[Path(item) for item in args.spec] if args.spec else None,
+                graph_json=Path(args.graph_json) if args.graph_json else None,
+                execute=bool(args.execute),
+            )
+            payload.setdefault("adapter_command", "code-graph")
+            _emit_payload(payload, as_json=as_json)
+            return _payload_exit(payload)
+
+        if command == "note-graph":
+            if args.ingest_graph:
+                payload = ingest_note_graph_bridges(
+                    Path(args.ingest_graph),
+                    repo_root=repo_root,
+                    min_confidence=float(args.min_confidence),
+                )
+            else:
+                if not args.notes_dir:
+                    print("error: notes_dir is required unless --ingest-graph is set", file=sys.stderr)
+                    return 2
+                payload = plan_or_run_note_graph(
+                    repo_root,
+                    notes_dir=Path(args.notes_dir),
+                    mode=args.mode,
+                    opt_in=bool(args.opt_in),
+                    execute=bool(args.execute),
+                    min_confidence=float(args.min_confidence),
+                    ingest_to_evidence=bool(args.ingest_to_evidence),
+                )
+            payload.setdefault("adapter_command", "note-graph")
+            _emit_payload(payload, as_json=as_json)
+            return _payload_exit(payload)
+    except FileExistsError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    print(f"error: unknown adapter command: {command}", file=sys.stderr)
+    return 2
+
+
+def _cmd_eval_rag(args: argparse.Namespace) -> int:
+    import shutil
+
+    from .benchmark_v32 import (
+        evaluate_lightrag_falsifier,
+        render_eval_markdown,
+        scaffold_benchmark_template,
+    )
+
+    out_format = "json" if getattr(args, "json", False) else args.format
+    if args.scaffold_dir:
+        try:
+            written = scaffold_benchmark_template(Path(args.scaffold_dir), force=bool(args.force))
+        except FileExistsError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        except OSError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        payload = {
+            "ok": True,
+            "scaffold_dir": Path(args.scaffold_dir).as_posix(),
+            "written": [path.as_posix() for path in written],
+        }
+        rendered = (
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+            if out_format == "json"
+            else "".join(f"wrote {path.as_posix()}\n" for path in written)
+        )
+        if args.output:
+            try:
+                write_lf(Path(args.output), rendered, force=bool(args.force))
+            except (FileExistsError, OSError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+        else:
+            sys.stdout.write(rendered)
+        return 0
+
+    missing = [name for name in ("manifest", "baseline", "candidate") if not getattr(args, name)]
+    if missing:
+        print(
+            "error: eval-rag requires --scaffold-dir or --manifest, --baseline, and --candidate",
+            file=sys.stderr,
+        )
+        return 2
+
+    repo_root = Path(args.repo_root).resolve() if args.repo_root else detect_repo_root()
+    report = evaluate_lightrag_falsifier(
+        Path(args.manifest),
+        Path(args.baseline),
+        Path(args.candidate),
+        repo_root=repo_root,
+        cwd=Path.cwd(),
+        lightrag_binary_available=shutil.which("lightrag-server") is not None,
+        min_papers=int(args.min_papers),
+        allow_smoke_test=bool(args.smoke_test),
+    )
+    if out_format == "json":
+        rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    elif out_format == "md":
+        rendered = render_eval_markdown(report)
+    else:
+        lines = [
+            f"decision: {report.get('decision')}",
+            f"ok: {report.get('ok')}",
+            f"eligible_for_gate: {report.get('eligible_for_gate')}",
+            f"smoke_test: {report.get('smoke_test')}",
+            f"would_pass_thresholds: {report.get('would_pass_thresholds')}",
+            f"failed_gates: {', '.join(report.get('failed_gates') or []) or 'none'}",
+        ]
+        for err in report.get("errors") or []:
+            lines.append(f"error: {err}")
+        rendered = "\n".join(lines) + "\n"
+
+    if args.output:
+        try:
+            write_lf(Path(args.output), rendered, force=bool(args.force))
+        except (FileExistsError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    else:
+        sys.stdout.write(rendered)
+
+    if args.strict and report.get("decision") != "APPROVE_LIGHTRAG_ADAPTER":
+        return 1
+    if not report.get("ok") and report.get("decision") not in {
+        "REJECT_KEEP_SIMPLE_STACK",
+        "SMOKE_TEST_ONLY_NOT_ELIGIBLE_FOR_GATE",
+        "APPROVE_LIGHTRAG_ADAPTER",
+    }:
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="polaris",
@@ -958,6 +1283,155 @@ def build_parser() -> argparse.ArgumentParser:
     export_bib.add_argument("--repo-root", default=None, help="Repository root for ledger resolution.")
     export_bib.add_argument("--force", action="store_true", help="Overwrite an existing output file.")
     export_bib.set_defaults(func=_cmd_export_bib)
+
+    adapter = sub.add_parser(
+        "adapter",
+        help="Plan, inspect, or ingest optional research adapters (MinerU, ScanSci, PaperQA, Graphify).",
+    )
+    adapter_sub = adapter.add_subparsers(dest="adapter_command", required=True)
+
+    adapter_status = adapter_sub.add_parser(
+        "status",
+        help="Report optional adapter availability and compliance posture.",
+    )
+    adapter_status.add_argument("--repo-root", default=None, help="Repository root for research-profile probing.")
+    adapter_status.add_argument("--strict", action="store_true", help="Exit 1 when security or compliance warnings exist.")
+    adapter_status.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    adapter_status.set_defaults(func=_cmd_adapter)
+
+    parse_escalate = adapter_sub.add_parser(
+        "parse-escalate",
+        help="Plan MinerU parse escalation or ingest a MinerU content list.",
+    )
+    parse_escalate.add_argument("input_path", nargs="?", default=None, help="PDF or source path to escalate.")
+    parse_escalate.add_argument("--output-dir", default=None, help="MinerU output directory.")
+    parse_escalate.add_argument("--backend", default="pipeline", help="MinerU backend (default: pipeline).")
+    parse_escalate.add_argument("--remote", action="store_true", help="Request MinerU remote mode.")
+    parse_escalate.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="Explicit consent for MinerU remote/network mode.",
+    )
+    parse_escalate.add_argument(
+        "--reason",
+        choices=("dense-math", "scanned", "chinese", "complex-table"),
+        default=None,
+        help="Escalation reason used by the parse-ladder assessment.",
+    )
+    parse_escalate.add_argument("--ingest", default=None, help="Path to MinerU content_list.json to ingest.")
+    parse_escalate.add_argument("--doc-id", default=None, help="Document id used when ingesting MinerU output.")
+    parse_escalate.add_argument("--tier", default="mineru", help="Evidence tier label for ingested MinerU locators.")
+    parse_escalate.add_argument("--repo-root", default=None, help="Repository root for evidence ingest.")
+    parse_escalate.add_argument("--execute", action="store_true", help="Run MinerU instead of dry-run planning.")
+    parse_escalate.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    parse_escalate.set_defaults(func=_cmd_adapter)
+
+    scansci = adapter_sub.add_parser(
+        "scansci-queue",
+        help="Emit a fail-closed ScanSci config and/or manage a legal-only download queue.",
+    )
+    scansci.add_argument("--repo-root", default=None, help="Repository root for the download queue.")
+    scansci.add_argument("--queue-file", default=None, help="Override path to the ScanSci download queue.")
+    scansci.add_argument("--add", action="append", default=[], help="DOI, arXiv id, or other identifier (repeatable).")
+    scansci.add_argument("--channel", default="oa_or_institutional", help="Source channel recorded on queued items.")
+    scansci.add_argument("--emit-safe-config", default=None, help="Write a legal_only ScanSci config to this path.")
+    scansci.add_argument("--output-dir", default=None, help="Download output directory for queue execution.")
+    scansci.add_argument("--confirm", action="store_true", help="Human confirmation required before queue execution.")
+    scansci.add_argument("--execute", action="store_true", help="Execute the confirmed download queue.")
+    scansci.add_argument("--extra-arg", action="append", default=[], help="Extra ScanSci CLI argument (repeatable).")
+    scansci.add_argument("--force", action="store_true", help="Overwrite an existing queue or safe config.")
+    scansci.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    scansci.set_defaults(func=_cmd_adapter)
+
+    contracrow = adapter_sub.add_parser(
+        "contracrow",
+        help="Plan PaperQA contracrow queries or ingest contradiction results.",
+    )
+    contracrow.add_argument("--repo-root", default=None, help="Repository root for claims and evidence ingest.")
+    contracrow.add_argument("--paper-dir", default=None, help="Directory of papers queried by contracrow.")
+    contracrow.add_argument("--claim", action="append", default=[], help="Candidate claim to test (repeatable).")
+    contracrow.add_argument("--claims-file", default=None, help="File of candidate claims, one per line.")
+    contracrow.add_argument("--ingest", default=None, help="Path to PaperQA/contracrow result JSON.")
+    contracrow.add_argument("--execute", action="store_true", help="Run contracrow instead of dry-run planning.")
+    contracrow.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    contracrow.set_defaults(func=_cmd_adapter)
+
+    code_graph = adapter_sub.add_parser(
+        "code-graph",
+        help="Plan Graphify --code-only analysis or audit a graph against spec callables.",
+    )
+    code_graph.add_argument("--repo-root", default=None, help="Repository root scanned when --target-dir is omitted.")
+    code_graph.add_argument("--target-dir", default=None, help="Directory to scan for the code graph.")
+    code_graph.add_argument("--spec", action="append", default=[], help="Spec Markdown path to audit (repeatable).")
+    code_graph.add_argument("--graph-json", default=None, help="Existing Graphify JSON to audit against specs.")
+    code_graph.add_argument("--execute", action="store_true", help="Run Graphify instead of dry-run planning.")
+    code_graph.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    code_graph.set_defaults(func=_cmd_adapter)
+
+    note_graph = adapter_sub.add_parser(
+        "note-graph",
+        help="Plan an opt-in curated note graph or ingest advisory note-graph bridges.",
+    )
+    note_graph.add_argument("notes_dir", nargs="?", default=None, help="Directory of curated Markdown notes.")
+    note_graph.add_argument("--repo-root", default=None, help="Repository root for evidence ingest.")
+    note_graph.add_argument(
+        "--mode",
+        choices=("graphify", "local-links"),
+        default="graphify",
+        help="Note-graph backend (default: graphify).",
+    )
+    note_graph.add_argument("--opt-in", action="store_true", help="Confirm Graphify note-graph token-cost opt-in.")
+    note_graph.add_argument("--execute", action="store_true", help="Run Graphify instead of dry-run planning.")
+    note_graph.add_argument("--ingest-graph", default=None, help="Path to note-graph JSON to ingest as advisory evidence.")
+    note_graph.add_argument(
+        "--ingest-to-evidence",
+        action="store_true",
+        help="Write local-links bridges into .amc/research/evidence.json.",
+    )
+    note_graph.add_argument(
+        "--min-confidence",
+        type=float,
+        default=0.65,
+        help="Minimum bridge confidence for local-links or ingest (default: 0.65).",
+    )
+    note_graph.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    note_graph.set_defaults(func=_cmd_adapter)
+
+    eval_rag = sub.add_parser(
+        "eval-rag",
+        help="Scaffold or run the pre-registered LightRAG falsifier harness.",
+    )
+    eval_rag.add_argument("--scaffold-dir", default=None, help="Write starter benchmark JSON templates to this directory.")
+    eval_rag.add_argument("--force", action="store_true", help="Overwrite existing scaffold templates.")
+    eval_rag.add_argument("--manifest", default=None, help="Path to polaris.rag_corpus/v1 manifest JSON.")
+    eval_rag.add_argument("--baseline", default=None, help="Path to baseline polaris.rag_run/v1 JSON.")
+    eval_rag.add_argument("--candidate", default=None, help="Path to candidate polaris.rag_run/v1 JSON.")
+    eval_rag.add_argument("--repo-root", default=None, help="Repository root for LightRAG security checks.")
+    eval_rag.add_argument(
+        "--min-papers",
+        type=int,
+        default=200,
+        help="Minimum corpus size (clamped to >=200 for gate approval).",
+    )
+    eval_rag.add_argument(
+        "--smoke-test",
+        action="store_true",
+        help="Allow a <200-paper corpus; decision is stamped SMOKE_TEST_ONLY_NOT_ELIGIBLE_FOR_GATE.",
+    )
+    eval_rag.add_argument(
+        "--format",
+        choices=("text", "json", "md"),
+        default="text",
+        help="Report format (default: text).",
+    )
+    eval_rag.add_argument("--json", action="store_true", help="Alias for --format json.")
+    eval_rag.add_argument("--output", default=None, help="Write the report to this path instead of stdout (pass --force to overwrite).")
+    eval_rag.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit 1 unless decision is APPROVE_LIGHTRAG_ADAPTER.",
+    )
+    eval_rag.set_defaults(func=_cmd_eval_rag)
 
     return parser
 

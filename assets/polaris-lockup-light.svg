@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 848 156" width="848" height="156" role="img" aria-label="POLARIS">
+  <title>POLARIS</title>
+  <desc>Monochrome geometric wordmark for POLARIS paired with a Soviet-inspired SW-opening gradient lift-off orbital North Star emblem.</desc>
+  <defs>
+    <linearGradient id="lockup-light-arc-upper" gradientUnits="userSpaceOnUse" x1="-42" y1="16" x2="28" y2="-36">
+      <stop offset="0%" stop-color="#161A20" stop-opacity="0"/>
+      <stop offset="12%" stop-color="#161A20" stop-opacity="0.18"/>
+      <stop offset="45%" stop-color="#161A20" stop-opacity="0.82"/>
+      <stop offset="75%" stop-color="#161A20" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#161A20" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="lockup-light-arc-lower" gradientUnits="userSpaceOnUse" x1="-20" y1="45" x2="46" y2="-36">
+      <stop offset="0%" stop-color="#3A424D" stop-opacity="0"/>
+      <stop offset="12%" stop-color="#3A424D" stop-opacity="0.22"/>
+      <stop offset="48%" stop-color="#3A424D" stop-opacity="0.86"/>
+      <stop offset="78%" stop-color="#3A424D" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#3A424D" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+  <!-- Approved geometric italic vector wordmark: POLARIS (paths & shear frozen) -->
+  <g transform="translate(40.0,38.0) matrix(1.120,0,-0.2296,1.120,0,0)" fill="#161A20">
+      <path transform="translate(0.0,0)" d="M 0,0 L 32,0 C 46,0 53,7.5 53,21 C 53,34.5 46,42 32,42 L 15,42 L 15,72 L 0,72 Z M 15,12.5 L 15,29.5 L 30,29.5 C 35.8,29.5 38.2,26.5 38.2,21 C 38.2,15.5 35.8,12.5 30,12.5 Z" fill-rule="evenodd"/>
+      <path transform="translate(72.0,0)" d="M 23,-1 L 37,-1 C 52,-1 60,7.5 60,24 L 60,48 C 60,64.5 52,73 37,73 L 23,73 C 8,73 0,64.5 0,48 L 0,24 C 0,7.5 8,-1 23,-1 Z M 24.5,12 C 17.5,12 15,15.8 15,24.5 L 15,47.5 C 15,56.2 17.5,60 24.5,60 L 35.5,60 C 42.5,60 45,56.2 45,47.5 L 45,24.5 C 45,15.8 42.5,12 35.5,12 Z" fill-rule="evenodd"/>
+      <path transform="translate(153.0,0)" d="M 0,0 L 15,0 L 15,58.5 L 46,58.5 L 46,72 L 0,72 Z" fill-rule="evenodd"/>
+      <path transform="translate(214.5,0)" d="M 22,0 L 38,0 L 60,72 L 44.5,72 L 39.8,56 L 20.2,56 L 15.5,72 L 0,72 Z M 30,17 L 23.6,43.5 L 36.4,43.5 Z" fill-rule="evenodd"/>
+      <path transform="translate(294.0,0)" d="M 0,0 L 33,0 C 46.5,0 53.5,7.5 53.5,20.5 C 53.5,31.2 48.2,37.8 39.2,40.2 L 56,72 L 39.2,72 L 24.5,42 L 15,42 L 15,72 L 0,72 Z M 15,12.5 L 15,29.5 L 30.8,29.5 C 36.2,29.5 38.8,26.5 38.8,21 C 38.8,15.5 36.2,12.5 30.8,12.5 Z" fill-rule="evenodd"/>
+      <path transform="translate(372.0,0)" d="M 0,0 L 16,0 L 16,72 L 0,72 Z" fill-rule="evenodd"/>
+      <path transform="translate(410.0,0)" d="M 51.5,18.5 L 36.8,18.5 C 36.2,13.4 33,11 26.8,11 C 20.5,11 17.2,13.5 17.2,17.8 C 17.2,22.2 20.4,24.2 28.8,26.4 L 35.8,28.2 C 47.5,31.2 54,37.5 54,49.5 C 54,64.2 44.2,73 27.2,73 C 10.5,73 1,64.8 0,50.5 L 15,50.5 C 15.8,57.2 19.8,60.5 27.4,60.5 C 34.8,60.5 38.8,57.4 38.8,52.2 C 38.8,47.2 35.5,44.8 27,42.5 L 19.6,40.5 C 8.4,37.5 2.4,31.2 2.4,19.8 C 2.4,6.4 11.8,-1 27.2,-1 C 42.2,-1 50.6,6.2 51.5,18.5 Z" fill-rule="evenodd"/>
+  </g>
+  <!-- Soviet SW-opening gradient lift-off North Star emblem -->
+  <g id="polaris-emblem" transform="translate(754.0,80.0) scale(1.000)">
+    <!-- 1. Upper semi-circular orbital arc (R=45, centered at (0,0), fades in from SW mouth -> climbs clockwise to NE) -->
+    <path d="M -41.72,16.86 A 45.0,45.0 0 0,1 38.97,-22.50"
+          fill="none" stroke="url(#lockup-light-arc-upper)" stroke-width="4.00" stroke-linecap="butt"/>
+    <!-- 2. Lower mutual lift-off trajectory arc (fades in from SSW lip -> curves through SE & accelerates to NE) -->
+    <path d="M -19.0,45.5 C 14.0,40.0 37.5,14.0 54.0,-44.0 C 34.0,7.5 10.5,33.5 -20.5,41.0 Z" fill="url(#lockup-light-arc-lower)"/>
+    <!-- 3. Sheared North Star (+11.5 deg polar meridian matching POLARIS + level horizon axis) -->
+    <path d="M 14.2,-68.0 L 4.40,-3.8 L 0.0,0.0 L -3.87,-4.6 Z M -10.8,52.0 L -3.61,3.4 L 0.0,0.0 L 3.52,4.2 Z" fill="#161A20"/>
+    <path d="M 64.0,0.0 L 4.0,-3.90 L 0.0,0.0 L 4.0,3.90 Z M -90.0,0.0 L -4.0,-3.20 L 0.0,0.0 L -4.0,3.20 Z" fill="#161A20"/>
+    <circle cx="0" cy="0" r="4.30" fill="#161A20"/>
+  </g>
+</svg>

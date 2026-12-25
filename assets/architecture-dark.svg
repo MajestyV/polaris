@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" role="img" aria-label="Figure 1: POLARIS Dual-Engine Research Architecture">
+  <title>Figure 1: POLARIS Dual-Engine Scientific Research Architecture</title>
+  <desc>Static publication schematic of POLARIS separating the divergent sandbox (.amc/research/) from fail-closed governed deliverables (docs/) via the epistemic firewall, plus implemented v3.1 optional adapter wrappers and the v3.2 LightRAG falsifier gate.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1,1.5 L 8.5,5 L 1,8.5 Z" fill="#7FA4CC"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1,1.5 L 8.5,5 L 1,8.5 Z" fill="#E53935"/>
+    </marker>
+  </defs>
+
+  <rect x="0.75" y="0.75" width="1198.5" height="678.5" rx="10" fill="#0A101B" stroke="#243247" stroke-width="1.5"/>
+
+  <!-- Top Orchestrator Header Bar -->
+  <g transform="translate(24,18)">
+    <rect x="0" y="0" width="1152" height="60" rx="6" fill="#111C2E" stroke="#2D4261" stroke-width="1.2"/>
+    <rect x="0" y="0" width="6" height="60" rx="3" fill="#8FB4D9"/>
+    <text x="20" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.2" fill="#EDF3FA">
+      <tspan font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-weight="700" fill="#8FB4D9">/polaris</tspan>
+      <tspan font-weight="700">  Thin Master Research Pilot</tspan>
+      <tspan font-size="12" fill="#7E94AE">   ·   Stages 0 → 1 → 2 → 3   ·   Progressive disclosure (zero context bloat)</tspan>
+    </text>
+    <text x="20" y="42" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.6" fill="#7E94AE">Subagents: polaris-diverge → .amc/research/  |  polaris-audit (read-only) → gate &amp; docs/</text>
+    <text x="20" y="55" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.6" fill="#7E94AE">CLI: lint · init · doctor · research-init · verify-citations · verify-derivation · cite-format · fix · export-bib · adapter · eval-rag</text>
+    <rect x="936" y="15" width="200" height="30" rx="4" fill="#1A2942"/>
+    <text x="1036" y="34" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.8" font-weight="600" fill="#DCE8F5">rules/epistemic-gates.md</text>
+  </g>
+
+  <line x1="250" y1="78" x2="250" y2="98" stroke="#7FA4CC" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="600" y1="78" x2="600" y2="98" stroke="#E53935" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-red)"/>
+  <line x1="948" y1="78" x2="948" y2="98" stroke="#7FA4CC" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- LEFT ZONE: DIVERGENT SANDBOX (.amc/research/) -->
+  <g transform="translate(24,100)">
+    <rect x="0" y="0" width="434" height="376" rx="8" fill="#0F1827" stroke="#283B57" stroke-width="1.25"/>
+    <text x="16" y="24" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#8FB4D9" letter-spacing="0.8">DIVERGENT SANDBOX  ·  .amc/research/</text>
+    <text x="418" y="24" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10" fill="#7E94AE">NON-GOVERNED</text>
+
+    <!-- Stage 0 Card -->
+    <g transform="translate(16,38)">
+      <rect x="0" y="0" width="402" height="136" rx="6" fill="#131F33" stroke="#2D4261" stroke-width="1.2"/>
+      <rect x="12" y="12" width="70" height="20" rx="3" fill="#8FB4D9"/>
+      <text x="47" y="26" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#070E1A">STAGE 0</text>
+      <text x="92" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#EDF3FA">Diverge &amp; Frame</text>
+      <text x="390" y="26" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11" fill="#8FB4D9">/polaris-ideate</text>
+      <line x1="12" y1="40" x2="390" y2="40" stroke="#2D4261" stroke-width="0.9"/>
+      <text x="14" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#B3C3D6">• Information Sufficiency Gate &amp; 9 ideation lenses</text>
+      <text x="14" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#B3C3D6">• Platt strong inference (competing hypotheses + kill rules)</text>
+      <text x="14" y="97" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#B3C3D6">• Editor Desk-Reject Gate &amp; 2-week falsifiable pilot</text>
+      <text x="14" y="121" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" fill="#7E94AE">Output: questions.json (Good Question Card) · domain-brief.md</text>
+    </g>
+
+    <line x1="217" y1="174" x2="217" y2="204" stroke="#7FA4CC" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="228" y="194" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.2" fill="#7E94AE">Pass: rivals + falsifier</text>
+
+    <!-- Stage 1 Card (4 provenance tags + trimmed clean bullet) -->
+    <g transform="translate(16,208)">
+      <rect x="0" y="0" width="402" height="152" rx="6" fill="#131F33" stroke="#2D4261" stroke-width="1.2"/>
+      <rect x="12" y="12" width="70" height="20" rx="3" fill="#8FB4D9"/>
+      <text x="47" y="26" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#070E1A">STAGE 1</text>
+      <text x="92" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#EDF3FA">Acquire &amp; Synthesize</text>
+      <text x="390" y="26" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" fill="#7E94AE">legal_only</text>
+      <line x1="12" y1="40" x2="390" y2="40" stroke="#2D4261" stroke-width="0.9"/>
+      <text x="14" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#B3C3D6">• Built-in scientific-literature &amp; full-text page/block locators</text>
+      <text x="14" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.8" fill="#B3C3D6">• Optional adapters write advisory pool (citation_eligible: false)</text>
+      <rect x="14" y="94" width="88" height="20" rx="3" fill="#0E4A6B"/>
+      <text x="58" y="108" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.8" font-weight="700" fill="#E0F2FE">EXTRACTED</text>
+      <rect x="109" y="94" width="82" height="20" rx="3" fill="#78440A"/>
+      <text x="150" y="108" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.8" font-weight="700" fill="#FEF3C7">INFERRED</text>
+      <rect x="198" y="94" width="90" height="20" rx="3" fill="#5B3766"/>
+      <text x="243" y="108" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.8" font-weight="700" fill="#F3E8FF">AMBIGUOUS</text>
+      <rect x="295" y="94" width="82" height="20" rx="3" fill="#334155" stroke="#5B708B" stroke-width="0.9"/>
+      <text x="336" y="108" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.8" font-weight="700" fill="#E2E8F0">UNKNOWN</text>
+      <text x="14" y="136" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.3" fill="#7E94AE">Output: evidence.json · download-queue.json (advisory pool)</text>
+    </g>
+  </g>
+
+  <!-- CENTER BARRIER: FAIL-CLOSED EPISTEMIC FIREWALL (#E53935) -->
+  <g transform="translate(486,100)">
+    <rect x="0" y="0" width="228" height="376" rx="8" fill="#1E1218" stroke="#E53935" stroke-width="1.8" stroke-dasharray="6 4"/>
+    <rect x="14" y="14" width="200" height="24" rx="4" fill="#E53935"/>
+    <text x="114" y="30" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF" letter-spacing="0.6">EPISTEMIC FIREWALL</text>
+    <text x="114" y="53" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F8B4B4">Fail-Closed Promotion Gate</text>
+
+    <g transform="translate(14,66)">
+      <rect x="0" y="0" width="200" height="52" rx="5" fill="#131F33" stroke="#E53935" stroke-width="1"/>
+      <text x="10" y="20" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="700" fill="#E53935">01  EXISTENCE</text>
+      <text x="10" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" fill="#B3C3D6">DOI / arXiv verified in ledger</text>
+    </g>
+    <g transform="translate(14,128)">
+      <rect x="0" y="0" width="200" height="52" rx="5" fill="#131F33" stroke="#E53935" stroke-width="1"/>
+      <text x="10" y="20" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="700" fill="#E53935">02  SOURCE DEPTH</text>
+      <text x="10" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" fill="#B3C3D6">Full-text passage locators</text>
+    </g>
+    <g transform="translate(14,190)">
+      <rect x="0" y="0" width="200" height="52" rx="5" fill="#131F33" stroke="#E53935" stroke-width="1"/>
+      <text x="10" y="20" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="700" fill="#E53935">03  OTDV FALSIFY</text>
+      <text x="10" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" fill="#B3C3D6">L0 DAG · L1 Units · L2 Exec</text>
+    </g>
+    <g transform="translate(14,252)">
+      <rect x="0" y="0" width="200" height="52" rx="5" fill="#131F33" stroke="#E53935" stroke-width="1"/>
+      <text x="10" y="20" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="700" fill="#E53935">04  5×3 CLAIMS</text>
+      <text x="10" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#B3C3D6">observes → proves × M/G/A</text>
+    </g>
+
+    <text x="114" y="328" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#F8B4B4">Hard boundary: adapters write</text>
+    <text x="114" y="342" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#F8B4B4">ONLY .amc/research/* (never</text>
+    <text x="114" y="356" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#F8B4B4">citations.json or ## References)</text>
+  </g>
+
+  <line x1="458" y1="285" x2="484" y2="285" stroke="#E53935" stroke-width="2" marker-end="url(#arr-red)"/>
+  <line x1="714" y1="285" x2="740" y2="285" stroke="#E53935" stroke-width="2" marker-end="url(#arr-red)"/>
+
+  <!-- RIGHT ZONE: GOVERNED DELIVERABLES (docs/) -->
+  <g transform="translate(742,100)">
+    <rect x="0" y="0" width="434" height="376" rx="8" fill="#0E1A2B" stroke="#2E4A6F" stroke-width="1.25"/>
+    <text x="16" y="24" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#8FB4D9" letter-spacing="0.8">GOVERNED DELIVERABLES  ·  docs/</text>
+    <text x="418" y="24" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10" fill="#7E94AE">FAIL-CLOSED</text>
+
+    <!-- Stage 2 Card -->
+    <g transform="translate(16,38)">
+      <rect x="0" y="0" width="402" height="154" rx="6" fill="#131F33" stroke="#2D4261" stroke-width="1.2"/>
+      <rect x="12" y="12" width="70" height="20" rx="3" fill="#8FB4D9"/>
+      <text x="47" y="26" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#070E1A">STAGE 2</text>
+      <text x="92" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#EDF3FA">Derive, Code &amp; Falsify</text>
+      <text x="390" y="26" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" fill="#8FB4D9">Tracks A &amp; B</text>
+      <line x1="12" y1="40" x2="390" y2="40" stroke="#2D4261" stroke-width="0.9"/>
+      <text x="14" y="58" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#B3C3D6">• First-principles OTDV spine + isolated numeric sidecars</text>
+      <text x="14" y="76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.8" fill="#B3C3D6">• Sole amc-spec authority (Python/CUDA/HDL/SPICE/Tcl)</text>
+      <rect x="14" y="90" width="206" height="30" rx="3" fill="#FFFFFF" stroke="#E53935" stroke-width="1.8"/>
+      <text x="117" y="109.5" text-anchor="middle" font-family="DejaVu Serif, Georgia, serif" font-size="13.5" font-weight="700" fill="#000000">∂ρ/∂t + ∇ · J = 0</text>
+      <text x="232" y="109" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" fill="#7E94AE">(1)  #e53935 red-box</text>
+      <text x="14" y="140" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.4" fill="#7E94AE">Output: docs/theory.md · docs/spec.md · derivations.json</text>
+    </g>
+
+    <line x1="217" y1="192" x2="217" y2="218" stroke="#7FA4CC" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="228" y="210" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.2" fill="#7E94AE">falsify-pass + bound AST</text>
+
+    <!-- Stage 3 Card -->
+    <g transform="translate(16,222)">
+      <rect x="0" y="0" width="402" height="138" rx="6" fill="#131F33" stroke="#2D4261" stroke-width="1.2"/>
+      <rect x="12" y="12" width="70" height="20" rx="3" fill="#8FB4D9"/>
+      <text x="47" y="26" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#070E1A">STAGE 3</text>
+      <text x="92" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#EDF3FA">Story, Draft &amp; Audit</text>
+      <text x="390" y="26" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" fill="#8FB4D9">Track C</text>
+      <line x1="12" y1="40" x2="390" y2="40" stroke="#2D4261" stroke-width="0.9"/>
+      <text x="14" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#B3C3D6">• 6-beat Resolved-Tension story framing + 12 diagnostics</text>
+      <text x="14" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#B3C3D6">• 4-layer Springer Nature clickable citations (.amc/citations.json)</text>
+      <text x="14" y="97" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#B3C3D6">• Offline polaris lint --strict &amp; polaris fix --write</text>
+      <text x="14" y="123" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.4" fill="#7E94AE">Output: docs/manuscript.md (ledger-verified · 0 overclaims)</text>
+    </g>
+  </g>
+
+  <!-- Feedback Loop -->
+  <path d="M 959,476 L 959,498 L 241,498 L 241,479" fill="none" stroke="#7FA4CC" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+  <rect x="392" y="487" width="416" height="20" rx="3" fill="#0A101B"/>
+  <text x="600" y="501" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.5" fill="#7E94AE">Feedback loop: killed hypotheses or anomalies → Stage 0</text>
+
+  <!-- BOTTOM PLANE: TWO-ROW OPTIONAL ADAPTERS (v3.1) + LIGHTRAG FALSIFIER GATE (v3.2) -->
+  <g transform="translate(24,518)">
+    <rect x="0" y="0" width="1152" height="84" rx="6" fill="#0D1523" stroke="#395070" stroke-width="1.2" stroke-dasharray="5 4"/>
+    <text x="16" y="20" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.6" font-weight="700" fill="#7E94AE" letter-spacing="0.4">OPTIONAL RESEARCH ADAPTERS  (polaris adapter &lt;cmd&gt; · pure stdlib · fail-closed consent gates · core 100% green offline)</text>
+    <g transform="translate(16.0,31)">
+      <rect x="0" y="0" width="178" height="42" rx="4" fill="#131E30" stroke="#395070" stroke-width="1" stroke-dasharray="3 2"/>
+      <text x="89.0" y="17" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.8" font-weight="700" fill="#8FB4D9">status</text>
+      <text x="89.0" y="33" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.6" fill="#B3C3D6">probe · compliance</text>
+    </g>    <g transform="translate(204.4,31)">
+      <rect x="0" y="0" width="178" height="42" rx="4" fill="#131E30" stroke="#395070" stroke-width="1" stroke-dasharray="3 2"/>
+      <text x="89.0" y="17" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.8" font-weight="700" fill="#8FB4D9">parse-escalate</text>
+      <text x="89.0" y="33" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.6" fill="#B3C3D6">MinerU · --allow-remote</text>
+    </g>    <g transform="translate(392.8,31)">
+      <rect x="0" y="0" width="178" height="42" rx="4" fill="#131E30" stroke="#395070" stroke-width="1" stroke-dasharray="3 2"/>
+      <text x="89.0" y="17" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.8" font-weight="700" fill="#8FB4D9">scansci-queue</text>
+      <text x="89.0" y="33" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.6" fill="#B3C3D6">legal_only · --confirm</text>
+    </g>    <g transform="translate(581.2,31)">
+      <rect x="0" y="0" width="178" height="42" rx="4" fill="#131E30" stroke="#395070" stroke-width="1" stroke-dasharray="3 2"/>
+      <text x="89.0" y="17" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.8" font-weight="700" fill="#8FB4D9">contracrow</text>
+      <text x="89.0" y="33" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.6" fill="#B3C3D6">pqa · claim-cond.</text>
+    </g>    <g transform="translate(769.6,31)">
+      <rect x="0" y="0" width="178" height="42" rx="4" fill="#131E30" stroke="#395070" stroke-width="1" stroke-dasharray="3 2"/>
+      <text x="89.0" y="17" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.8" font-weight="700" fill="#8FB4D9">code-graph</text>
+      <text x="89.0" y="33" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.6" fill="#B3C3D6">--code-only · 0-LLM</text>
+    </g>    <g transform="translate(958.0,31)">
+      <rect x="0" y="0" width="178" height="42" rx="4" fill="#131E30" stroke="#395070" stroke-width="1" stroke-dasharray="3 2"/>
+      <text x="89.0" y="17" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.8" font-weight="700" fill="#8FB4D9">note-graph</text>
+      <text x="89.0" y="33" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="9.6" fill="#B3C3D6">MD only · --opt-in</text>
+    </g>
+
+    <g transform="translate(0,96)">
+      <rect x="0" y="0" width="1152" height="48" rx="6" fill="#1A1219" stroke="#9B3A42" stroke-width="1.25" stroke-dasharray="5 4"/>
+      <rect x="14" y="11" width="166" height="26" rx="4" fill="#E53935"/>
+      <text x="97" y="28" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.6" font-weight="700" fill="#FFFFFF">polaris eval-rag</text>
+      <text x="194" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.8" font-weight="700" fill="#F5B7B7">Pre-Registered LightRAG Falsifier Gate (Gated, Never Default)</text>
+      <text x="194" y="38" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="10.2" fill="#B3C3D6">≥200-paper shared-parser corpus · 127.0.0.1 + auth · leak = 0.0 · Go/No-Go: APPROVE_LIGHTRAG_ADAPTER vs REJECT_KEEP_SIMPLE_STACK</text>
+    </g>
+  </g>
+</svg>

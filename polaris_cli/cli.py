@@ -10,7 +10,9 @@ from pathlib import Path
 
 try:
     from polaris_cli._mdspec.cli import _ensure_utf8_stdio, main as compose_main
-except ImportError:  # Direct invocation from a git clone without pip install
+except ModuleNotFoundError as exc:  # Direct invocation from a git clone without pip install
+    if exc.name not in ("polaris_cli._mdspec", "polaris_cli._mdspec.cli"):
+        raise
     _SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "skills" / "polaris-compose" / "scripts"
     if _SCRIPTS_DIR.is_dir() and str(_SCRIPTS_DIR) not in sys.path:
         sys.path.insert(0, str(_SCRIPTS_DIR))

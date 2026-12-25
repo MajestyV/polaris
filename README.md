@@ -1,6 +1,38 @@
-# POLARIS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/polaris-lockup-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/polaris-lockup-light.svg">
+    <img src="./assets/polaris-lockup-light.svg" alt="POLARIS" width="760">
+  </picture>
+</p>
 
-**P**rovenance-**O**riented **L**iterature, **A**rgument, **R**esearch, **I**deation & **S**ynthesis
+<p align="center">
+  <a href="./plugin.json"><img src="./assets/badges/version.svg" alt="POLARIS v3.0.0" height="24"></a>
+  <a href="./LICENSE"><img src="./assets/badges/license.svg" alt="License: MIT" height="24"></a>
+  <a href="#one-step-installation-windows--macos--linux--wsl2"><img src="./assets/badges/python.svg" alt="Python >=3.10 stdlib" height="24"></a>
+  <a href="#epistemic-provenance--core-capabilities"><img src="./assets/badges/deps.svg" alt="Dependencies: Zero" height="24"></a>
+  <a href="#one-step-installation-windows--macos--linux--wsl2"><img src="./assets/badges/platforms.svg" alt="Platforms: Windows, macOS, Linux, WSL2" height="24"></a>
+</p>
+
+<p align="center">
+  <a href="#overview">Overview</a> &nbsp;·&nbsp;
+  <a href="#architecture-creative-divergence--fail-closed-reliability">Architecture</a> &nbsp;·&nbsp;
+  <a href="#epistemic-provenance--core-capabilities">Provenance &amp; Capabilities</a> &nbsp;·&nbsp;
+  <a href="#reproducible-public-stem-demo">Live Demo</a> &nbsp;·&nbsp;
+  <a href="#one-step-installation-windows--macos--linux--wsl2">Installation</a> &nbsp;·&nbsp;
+  <a href="#daily-cli-reference">CLI Reference</a> &nbsp;·&nbsp;
+  <a href="#verification--tests">Verification</a>
+</p>
+
+# POLARIS — Provenance-Oriented Literature, Argument, Research, Ideation & Synthesis
+
+*I Aim at the Stars. -- Wernher von Braun.*
+
+## Overview
+
+<p align="center">
+  <img src="./assets/overview-hero.svg" alt="POLARIS Overview: Creative Divergence. Fail-Closed Science. Quickstart CLI, cross-platform support (Windows, macOS, Linux, WSL2), and core reliability architecture." width="100%">
+</p>
 
 `POLARIS` is a zero-dependency, cross-platform **scientific research skill suite
 and Antigravity plugin** designed to help AI agents conduct **creative yet
@@ -12,6 +44,104 @@ It is domain-neutral across science and engineering, with priority fluency in
 **computational physics**, **generative models**, **AI4Science**,
 **semiconductor physics & devices**, **advanced integrated circuits
 (VLSI/EDA)**, and **AGI**.
+
+---
+
+## Architecture: Creative Divergence & Fail-Closed Reliability
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/architecture-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/architecture-light.svg">
+    <img src="./assets/architecture-light.svg" alt="Figure 1: Dual-engine architecture of POLARIS separating the divergent .amc/research/ sandbox from fail-closed governed docs/ deliverables via an epistemic firewall, with optional pure-stdlib adapter wrappers and the pre-registered LightRAG falsifier gate." width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <em>Figure 1: Dual-engine architecture of POLARIS separating the divergent exploration sandbox (<code>.amc/research/</code>) from fail-closed governed deliverables (<code>docs/</code>), enforced by <code>rules/epistemic-gates.md</code> and <code>polaris-audit</code>, alongside optional <code>polaris adapter</code> wrappers and the pre-registered <code>polaris eval-rag</code> gate.</em>
+</p>
+
+`POLARIS` resolves the tension between **creative exploration** and **scientific
+rigor** by separating **divergent working artifacts** (`.amc/research/`, where
+hypotheses, cross-field analogies, and candidate stories are encouraged and
+explicitly tagged `EXTRACTED` / `INFERRED` / `AMBIGUOUS` / `UNKNOWN`) from
+**governed deliverables** (`docs/`, where promotion requires verified
+identifiers, full-text locators, falsified derivations, and calibrated claims).
+
+| Component | Entry / Path | Role | Standalone Skill? |
+| --- | --- | --- | --- |
+| **Research Pilot** | `/polaris` (`skills/polaris/`) | Thin master orchestrator linking Stages 0 -> 1 -> 2 -> 3 | Yes (plugin orchestrator) |
+| **Ideation Engine** | `/polaris-ideate` (`skills/polaris-ideate/`) | Information Sufficiency Gate, 9 ideation lenses, Platt strong inference, kill rules, Editor Desk-Reject Gate, localized Good Question Cards (`好问题卡`) & 2-week pilot | **Yes (100% copyable)** |
+| **Reliability Kernel** | `/polaris-compose` (`skills/polaris-compose/`) | OTDV derivations with red-bordered black-text core equations, cross-stack code/HDL/SPICE `amc-spec` contracts, 6-beat story framing, unified 5 x 3 claim-strength review, 4-layer zero-hallucination Springer Nature citations, optional `adapter` / `eval-rag` harnesses, offline CLI linter/fixer | **Yes (100% copyable)** |
+| **Subagents** | `agents/polaris-diverge.md`, `agents/polaris-audit.md` | Parallel divergent exploration vs. read-only adversarial gatekeeping | Bundled in plugin |
+| **Scoped Rule** | `rules/epistemic-gates.md` | `trigger: model_decision` epistemic firewall (never `always_on`; zero token bloat in unrelated coding sessions) | Bundled in plugin |
+
+---
+
+## Epistemic Provenance & Core Capabilities
+
+<p align="center">
+  <img src="./assets/provenance-constellation.svg" alt="Figure 2: Real POLARIS epistemic provenance constellation generated from examples/fused-ring-organic-semiconductors/, tracing EXTRACTED, INFERRED, AMBIGUOUS, and UNKNOWN nodes across the fail-closed gate into 9/9 verified DOIs, OTDV L2 falsify-pass Marcus Eq. (2), and governed docs." width="100%">
+</p>
+
+<p align="center">
+  <em>Figure 2: Data-driven epistemic provenance constellation generated directly from the reproducible public STEM demo <a href="./examples/fused-ring-organic-semiconductors/"><code>examples/fused-ring-organic-semiconductors/</code></a> (9/9 live-verified DOIs, OTDV L2 <code>falsify-pass</code> with negative control, <code>amc-spec</code> stdlib kernel, and all four tags <code>EXTRACTED</code> / <code>INFERRED</code> / <code>AMBIGUOUS</code> / <code>UNKNOWN</code>).</em>
+</p>
+
+- **Zero-Hallucination Citation Stack**: In-text parenthetical jumps
+  `（[FirstAuthor，et al. Year](#ref-X)）` / `([FirstAuthor, et al. Year](#ref-X))`
+  (no `<sup>`/`<sub>`, ASCII `;` separator), clickable Springer Nature
+  references (`--format md` and `--format text`), offline `.amc/citations.json`
+  ledger, live Crossref / OpenAlex / arXiv verification, and Layer-4 entailment
+  auditing.
+- **Red-Bordered Black-Text Core Equations**: Highlights key governing
+  equations with `{\color{#e53935}\boxed{\color{black} ...}} \tag{N}` (checked
+  by `RED_BOX_MISSING_BLACK_TEXT`, `TAG_INSIDE_BOXED`, and
+  `MATH_THEME_UNSAFE_COLOR`, and auto-upgradable via `polaris fix --write`).
+- **OTDV Derivation Verification**: Machine-checked DAG (`L0` structure, `L1`
+  dimensional/taint audit, `L2` isolated numeric falsification + executable
+  sidecars in `.amc/derivations.json`).
+- **Unified Claim-Strength Matrix**: Maps narrative framing and adversarial
+  review onto one canonical scale—5 evidential verb levels (`observes/suggests`
+  -> `causes/proves`) x 3 orthogonal qualifiers (`Mechanism`, `Generality`,
+  `Application`).
+- **Fail-Closed Optional Research Adapters & LightRAG Falsifier**: Pure-stdlib
+  `polaris adapter` wrappers (`status`, `parse-escalate` for MinerU with
+  `--allow-remote`, `scansci-queue` locked to `legal_only` + `--confirm`,
+  `contracrow` for claim-conditioned PaperQA, `code-graph` for 0-LLM Graphify
+  advisory AST, and `note-graph` for curated Markdown only) write strictly to
+  `.amc/research/` (`evidence.json` / `download-queue.json`) and never touch
+  `.amc/citations.json` or `## References`. External `LightRAG` stays gated
+  behind the pre-registered `>=200`-paper `polaris eval-rag` falsifier. Core
+  `polaris doctor --strict` and `polaris lint --strict` stay 100% green offline
+  with zero external tools.
+
+### Reproducible Public STEM Demo
+
+Every node and inspector field in **Figure 2** is generated directly from the
+self-contained public demonstration in
+[examples/fused-ring-organic-semiconductors/](./examples/fused-ring-organic-semiconductors/)
+(**Fused-Ring Molecular Organic Semiconductors**: categories, properties,
+deposition methods, applications, and future vision):
+
+- **Divergent `.amc/research/` workspace**: domain brief, graduated Good Question
+  Card (`Q1`), advisory `evidence.json` spanning all four provenance tags
+  (`EXTRACTED` / `INFERRED` / `AMBIGUOUS` / `UNKNOWN`), and 6-beat `story.md`.
+- **Governed `docs/` deliverables**: [review.md](./examples/fused-ring-organic-semiconductors/docs/review.md)
+  (9/9 live-verified Crossref/OpenAlex DOIs + Layer-4 claim audit + canonical
+  `5 x 3` claim calibration), [theory.md](./examples/fused-ring-organic-semiconductors/docs/theory.md)
+  (red-bordered Marcus-Einstein Eq. (2) with OTDV L2 `falsify-pass` + negative
+  control), and [spec.md](./examples/fused-ring-organic-semiconductors/docs/spec.md)
+  bound to pure-stdlib [marcus_kernel.py](./examples/fused-ring-organic-semiconductors/src/marcus_kernel.py).
+
+```bash
+cd examples/fused-ring-organic-semiconductors
+python3 ../../skills/polaris-compose/scripts/polaris.py doctor --profile research --strict
+python3 ../../skills/polaris-compose/scripts/polaris.py verify-derivation docs/theory.md --exec-sidecar --strict
+python3 ../../skills/polaris-compose/scripts/polaris.py lint docs/ --strict --require-verified-citations --require-claim-audit --require-verified-derivations
+```
+
+*(On native Windows PowerShell, replace `python3 ../../...` with `python ..\..\skills\polaris-compose\scripts\polaris.py ...`, or invoke `polaris ...` directly after `pip install .`.)*
 
 ---
 
@@ -51,62 +181,24 @@ polaris install                        # installs Antigravity plugin (default; w
 
 ---
 
-## Architecture: Creative Divergence + Fail-Closed Reliability
-
-`POLARIS` resolves the tension between **creative exploration** and **scientific
-rigor** by separating **divergent working artifacts** (`.amc/research/`, where
-hypotheses, cross-field analogies, and candidate stories are encouraged and
-explicitly tagged `EXTRACTED` / `INFERRED` / `UNKNOWN`) from **governed
-deliverables** (`docs/`, where promotion requires verified identifiers, full-text
-locators, falsified derivations, and calibrated claims).
-
-| Component | Entry / Path | Role | Standalone Skill? |
-| --- | --- | --- | --- |
-| **Research Pilot** | `/polaris` (`skills/polaris/`) | Thin master orchestrator linking Stages 0 -> 1 -> 2 -> 3 | Yes (plugin orchestrator) |
-| **Ideation Engine** | `/polaris-ideate` (`skills/polaris-ideate/`) | Information Sufficiency Gate, 9 ideation lenses, Platt strong inference, kill rules, Editor Desk-Reject Gate, localized Good Question Cards (`好问题卡`) & 2-week pilot | **Yes (100% copyable)** |
-| **Reliability Kernel** | `/polaris-compose` (`skills/polaris-compose/`) | OTDV derivations with red-bordered black-text core equations, cross-stack code/HDL/SPICE `amc-spec` contracts, 6-beat story framing, unified 5 x 3 claim-strength review, 4-layer zero-hallucination Springer Nature citations, offline CLI linter/fixer | **Yes (100% copyable)** |
-| **Subagents** | `agents/polaris-diverge.md`, `agents/polaris-audit.md` | Parallel divergent exploration vs. read-only adversarial gatekeeping | Bundled in plugin |
-| **Scoped Rule** | `rules/epistemic-gates.md` | `trigger: model_decision` epistemic firewall (never `always_on`; zero token bloat in unrelated coding sessions) | Bundled in plugin |
-
----
-
-## Core Capabilities
-
-- **Zero-Hallucination Citation Stack**: In-text parenthetical jumps
-  `（[FirstAuthor，et al. Year](#ref-X)）` / `([FirstAuthor, et al. Year](#ref-X))`
-  (no `<sup>`/`<sub>`, ASCII `;` separator), clickable Springer Nature
-  references (`--format md` and `--format text`), offline `.amc/citations.json`
-  ledger, live Crossref / OpenAlex / arXiv verification, and Layer-4 entailment
-  auditing.
-- **Red-Bordered Black-Text Core Equations**: Highlights key governing
-  equations with `{\color{#e53935}\boxed{\color{black} ...}} \tag{N}` (checked
-  by `RED_BOX_MISSING_BLACK_TEXT`, `TAG_INSIDE_BOXED`, and
-  `MATH_THEME_UNSAFE_COLOR`, and auto-upgradable via `polaris fix --write`).
-- **OTDV Derivation Verification**: Machine-checked DAG (`L0` structure, `L1`
-  dimensional/taint audit, `L2` isolated numeric falsification + executable
-  sidecars in `.amc/derivations.json`).
-- **Unified Claim-Strength Matrix**: Maps narrative framing and adversarial
-  review onto one canonical scale—5 evidential verb levels (`suggests` ->
-  `causes/proves`) x 3 orthogonal qualifiers (`Mechanism`, `Generality`,
-  `Application`).
-- **Graceful Optional Research Adapters**: `polaris doctor --profile research`
-  probes (never installs) built-in `scientific-literature` skills and optional
-  local CLIs (`mineru`, `scansci-pdf` under `legal_only`, `pqa` / `contracrow`,
-  `graphify --code-only`, external `lightrag-server`). Core `polaris doctor
-  --strict` and `polaris lint --strict` stay 100% green offline with zero
-  external tools.
-
----
-
 ## Daily CLI Reference
 
 ```bash
 # Environment & optional research-adapter readiness (never fails core on missing optional tools)
 polaris doctor --strict
 polaris doctor --profile research
+polaris adapter status --json
 
 # Scaffold project-local .amc/research/ workspace
-polaris research-init --topic "Latent Atomic Dynamics"
+polaris research-init --topic "Fused-Ring Organic Semiconductors"
+
+# Optional fail-closed adapter wrappers (dry-run planning / human-gated queue)
+polaris adapter parse-escalate paper.pdf --reason dense-math --json
+polaris adapter scansci-queue --add 10.1000/example --json   # queues only; download requires --execute --confirm
+polaris adapter note-graph notes --mode local-links --json
+
+# Scaffold starter templates for the pre-registered >=200-paper LightRAG falsifier
+polaris eval-rag --scaffold-dir evals/rag-templates --json
 
 # Scaffold governed theory / spec / manuscript templates or .amc/config.json
 polaris init --tier theory --with-derivation --output docs/theory.md
@@ -128,9 +220,21 @@ polaris fix docs/theory.md --write
 ## Verification & Tests
 
 ```bash
+# 1. Full zero-dependency unit, structure, adapter, and wheel regression suite
 python3 -m unittest discover -s tests
-python3 skills/polaris-compose/scripts/polaris.py lint . --tier index --strict --skip-invariants
+
+# 2. Strict repository Markdown & research-profile self-checks (100% offline)
+python3 skills/polaris-compose/scripts/polaris.py lint README.md NOTICE.md skills/ evals/ agents/ rules/ docs/ examples/README.md examples/fused-ring-organic-semiconductors/README.md --tier index --strict --skip-invariants
+python3 skills/polaris-compose/scripts/polaris.py doctor --profile research --strict
+
+# 3. End-to-end strict gates on the public STEM demo (9/9 verified DOIs + OTDV falsify-pass + amc-spec)
+python3 skills/polaris-compose/scripts/polaris.py doctor --profile research --repo-root examples/fused-ring-organic-semiconductors --strict
+python3 skills/polaris-compose/scripts/polaris.py verify-derivation examples/fused-ring-organic-semiconductors/docs/theory.md --repo-root examples/fused-ring-organic-semiconductors --exec-sidecar --strict
+python3 skills/polaris-compose/scripts/polaris.py lint examples/fused-ring-organic-semiconductors/docs --repo-root examples/fused-ring-organic-semiconductors --strict --require-verified-citations --require-claim-audit --require-verified-derivations
 ```
 
+*(On native Windows PowerShell, use `python` instead of `python3` and `\` path separators, or run `polaris ...` directly after `pip install .`.)*
+
 Attribution and external-adapter license boundaries live in [NOTICE.md](./NOTICE.md) and [absorption-map.md](./skills/polaris-compose/references/absorption-map.md).  
-Development progress, audit logs, and the v3.1/v3.2 roadmap are tracked in the repository under `docs/DEVELOPMENT_STATUS.md` and `docs/ARCHITECTURE_PLAN_V3.md`.
+Optional adapter and falsifier contracts live in [adapters-guide.md](./skills/polaris-compose/references/adapters-guide.md) and [v32_lightrag_falsifier_protocol.md](./evals/v32_lightrag_falsifier_protocol.md).  
+Development progress, audit logs, and the roadmap are tracked in [DEVELOPMENT_STATUS.md](./docs/DEVELOPMENT_STATUS.md) and [ARCHITECTURE_PLAN_V3.md](./docs/ARCHITECTURE_PLAN_V3.md).

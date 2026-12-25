@@ -2,8 +2,8 @@
 
 > **Active Repository Root:** `~/.gemini/config/plugins/polaris` (GitHub target: `https://github.com/MajestyV/POLARIS`)  
 > **Legacy Predecessor (Frozen v2.x):** `MajestyV/academic-markdown-composer` (synced to cloud as read-only legacy fallback)  
-> **Last Updated:** 2026-12-22  
-> **Current Release:** `v3.0.0` — **Verified & Grok-Converged (`VERDICT: CONVERGED`)**
+> **Last Updated:** 2026-12-24  
+> **Current Status:** `v3.0.0` pushed to `origin/main` (`c8dd9d6`); **v3.1/v3.2 adapters & falsifier harness + visual identity suite (`assets/`, 119.7 KB) + public STEM demo (`examples/fused-ring-organic-semiconductors/`) integrated & verified locally (`117/117 OK`)**
 
 This document is the single source of truth for development progress across
 sessions. When starting a new session directly inside the `POLARIS` workspace,
@@ -13,7 +13,7 @@ read this file first together with `docs/ARCHITECTURE_PLAN_V3.md`.
 
 ## 1. Completed Milestones
 
-### Milestone A — v1 → v2.1 Reliability Kernel (Migrated from Legacy AMC)
+### Milestone A — v1 -> v2.1 Reliability Kernel (Migrated from Legacy AMC)
 
 - Single-pass CommonMark + KaTeX lexer, 3-track authoring (`theory`, `spec`,
   `manuscript`), cross-stack `amc-spec` code/HDL/SPICE contracts, and offline
@@ -44,7 +44,7 @@ read this file first together with `docs/ARCHITECTURE_PLAN_V3.md`.
   `MinerU`, `pyalex`, `paper-qa`, `graphify`, `LightRAG`) against the installed
   Antigravity `scientific-literature` plugin and AMC core.
 - Completed bounded Gemini + Grok (`grok-4.7`, high effort) Mode B debate
-  (Round 0 blind critique → source verification → 2 critique rounds → synthesis)
+  (Round 0 blind critique -> source verification -> 2 critique rounds -> synthesis)
   and archived the full design in `docs/ARCHITECTURE_PLAN_V3.md`.
 - Finalized project identity: **`POLARIS`** (**P**rovenance-**O**riented
   **L**iterature, **A**rgument, **R**esearch, **I**deation & **S**ynthesis).
@@ -63,29 +63,70 @@ read this file first together with `docs/ARCHITECTURE_PLAN_V3.md`.
     `pip install .` / `pip install -e .`, and `polaris install --mode
     plugin|skills|project --platform antigravity|claude|codex|agents`.
 - **3 Skills + 2 Subagents + 1 Scoped Rule**:
-  - `/polaris` (`skills/polaris/SKILL.md`): thin master orchestrator.
-  - `/polaris-ideate` (`skills/polaris-ideate/`): 100% standalone-copyable
-    MIT ideation engine (Information Sufficiency Gate, 9 ideation lenses, Platt
-    strong inference, kill rules, Editor Desk-Reject Gate, localized Good
-    Question Cards & 2-week pilot, `.amc/research/` evidence ledger).
-  - `/polaris-compose` (`skills/polaris-compose/`): 100% standalone-copyable
-    MIT reliability kernel (adds `story-framing.md`, unified 5-verb x
-    3-orthogonal-qualifier `review.md`, `research_profile.py`, `polaris.py`,
-    backward-compatible `amc.py`, and `doctor --profile research` /
-    `research-init`).
-  - `agents/polaris-diverge.md` & `agents/polaris-audit.md` (`subagent: true`,
-    `mainAgent: false`).
-  - `rules/epistemic-gates.md` (`trigger: model_decision`; explicitly no
-    `always_on` and no `rules/AGENTS.md`).
-- **Grok Reverse Code & Architecture Audit (`grok-4.7`, high effort)**:
-  - **Round 1** identified 1 High (non-editable `pip install .` payload
-    bundling), 4 Medium (host layout discovery for Claude/Codex/project,
-    LightRAG omitted/quoted `HOST` + strict gate, real offline ScanSci
-    `legal_only` verification, standalone `absorption-map.md` external links),
-    and 6 Low findings.
-  - All 11 findings fixed and covered by automated regression tests.
-  - **Round 2** confirmed 0 High / 0 Medium defects remaining: **`VERDICT:
-    CONVERGED`**.
+  - `/polaris`, `/polaris-ideate` (standalone MIT), `/polaris-compose`
+    (standalone MIT), `polaris-diverge`, `polaris-audit`, and
+    `rules/epistemic-gates.md` (`trigger: model_decision`).
+- Initialized Git and pushed `v3.0.0` to `origin/main` (`c8dd9d6`).
+
+### Milestone D — v3.1 Hardening, Optional External Adapters & v3.2 Falsifier Harness
+
+Delivered via `/gemini-grok-collab` Mode A (3 implementation batches + Gemini
+independent review + 3 rounds of high-effort Grok read-only reverse adversarial
+audit):
+
+- **Sibling `/gemini-grok-collab` Bridge Fix**:
+  - Patched `~/.gemini/config/skills/gemini-grok-collab/scripts/grok_bridge.py`
+    so `--add-dir` is never passed together with `-r` (`--resume`) on newer
+    `grok` CLI versions; verified `13/13 OK` in `test_bridge.py`.
+- **v3.1 Residual Hardening**:
+  - `polaris_cli/cli.py`: narrowed clone fallback from bare `ImportError` to
+    `ModuleNotFoundError` for missing `polaris_cli._mdspec` /
+    `polaris_cli._mdspec.cli` only.
+  - `research_profile.py`: added repo/cwd `.env` parsing for ScanSci keys with
+    `config < .env < process env` precedence and fail-closed
+    `SCANSCI_LEGAL_ONLY=false` override; narrowed LightRAG `LLM_BINDING`
+    detection so generic app `.env` files (`LLM_BINDING` + `PORT`/`HOST`/`LLM_MODEL`)
+    do not false-positive without LightRAG markers or binary.
+- **v3.1 Optional External Adapter Helpers (`amc_mdspec/adapters.py`, CLI `polaris adapter ...`, `skills/polaris-compose/references/adapters-guide.md`)**:
+  1. `parse-escalate` (`paper-processing` -> `MinerU`): objective degradation
+     heuristics, stable `doc:{id}/tier:{t}/page:{p}/block:{b}` locators, hard
+     `--allow-remote` consent gate, and `EXTRACTED` evidence ingest
+     (`citation_eligible: false`).
+  2. `scansci-queue` (`scansci-pdf`): queue-first `.amc/research/download-queue.json`
+     (`polaris.download_queue/v1`), `--confirm` human gate, strict
+     `ALLOWED_SCANSCI_EXTRA_FLAGS` allowlist (blocking value-slot flag
+     smuggling, positional extras, `--config`/`-c`, grey-source flags, and
+     `-`-prefixed queue identifiers with `--` separator), locked subprocess env,
+     and `--emit-safe-config`.
+  3. `contracrow` (`paper-qa`): two-step claim-conditioned runner accepting
+     explicit claims, plain-text/bulleted/JSON claim files, or workspace claims,
+     writing locator-anchored `EXTRACTED` excerpts and downgrading locator-free
+     answers to `INFERRED`.
+  4. `code-graph` (`graphify --code-only` + `graphify-mcp`): 0-LLM Track B
+     impact accelerator partitioning Graphify languages from POLARIS-exclusive
+     `amc-spec` contract languages (`VHDL`/`SPICE`/`Tcl`) with read-only
+     `graph.json` callable auditing.
+- **v3.2 Opt-In Curated Markdown Note Graph & Pre-Registered `>=200`-Paper LightRAG Falsifier (`amc_mdspec/benchmark_v32.py`, CLI `polaris eval-rag`, `evals/v32_lightrag_falsifier_protocol.md`)**:
+  - `note-graph`: case-insensitive hard rejection of raw `.pdf` files
+    (forbidding `pypdf`), mandatory token-cost disclosure + `--opt-in` gate for
+    `graphify`, zero-LLM offline `local-links` mode, and mandatory `INFERRED` /
+    `AMBIGUOUS` (`citation_eligible: false`) stamping on every ingested bridge.
+  - `eval-rag`: enforces `>=200` unique normalized documents (clamped even if
+    `--min-papers` is lowered; path/hash aliases rejected), `>=1` seeded
+    contradiction query, shared-parser equivalence (`BLOCKED_PARSER_CONFOUNDED`),
+    run completeness (`BLOCKED_INCOMPLETE_RUN`), unconditional LightRAG `.env`
+    and posture security checks (`BLOCKED_SECURITY_NONCOMPLIANT`), non-vacuous
+    provenance (every cited entry must be `EXTRACTED` with locator), non-vacuous
+    cost/token measurement, both-run finite latency completeness, and monotonic
+    `SMOKE_TEST_ONLY_NOT_ELIGIBLE_FOR_GATE` stamping under `--smoke-test`.
+- **End-to-End Latent Atomic Dynamics Pilot & `evals/v3_pressure_cases.md` Stress Test**:
+  - Executed isolated `/polaris` pilot generating valid `.amc/research/{domain-brief.md,questions.json,evidence.json,story.md}` (`doctor --profile research --strict`: `ok: True`), live online Crossref/arXiv citation verification (`8/8 ledger-verified`, catching and fixing a real `arXiv:2210.07237` year mismatch), offline `note-graph --mode local-links` cross-community bridge ingest (`INFERRED`), and Case 5 Chinese firewall manuscript lint (`3/3 ledger-verified`, 0 errors/0 warnings).
+  - Executed blind dual-model (Gemini x Grok) Case 4 20-sentence inter-rater
+    audit: Round 1 measured `75%` joint agreement (`15/20`), triggering the Case 4
+    falsifier and exposing 3 boundary ambiguities in `review.md`; after
+    clarifying those 3 general tie-breakers in `skills/polaris-compose/references/review.md`,
+    a fresh blind 20-sentence STEM holdout set achieved **`20/20` (`100%`)**
+    exact agreement across verb level, orthogonal qualifiers, and verdict.
 
 ---
 
@@ -95,17 +136,21 @@ Run all three gates before any release or PR merge:
 
 ```bash
 python3 -m unittest discover -s tests
-python3 skills/polaris-compose/scripts/polaris.py lint . --tier index --strict --skip-invariants
+python3 skills/polaris-compose/scripts/polaris.py lint README.md NOTICE.md skills/ evals/ agents/ rules/ docs/ examples/README.md examples/fused-ring-organic-semiconductors/README.md --tier index --strict --skip-invariants
 python3 skills/polaris-compose/scripts/polaris.py doctor --profile research --strict
+python3 skills/polaris-compose/scripts/polaris.py lint examples/fused-ring-organic-semiconductors/docs --repo-root examples/fused-ring-organic-semiconductors --strict --require-verified-citations --require-claim-audit --require-verified-derivations
 ```
 
 | Check | Verified Result |
 | --- | --- |
-| Unit test suite (`tests/test_polaris_core.py` + `tests/test_polaris_v3.py`) | `100 / 100 OK` on both bare Python 3.12.3 and Anaconda Python 3.13 (0 skips) |
-| Real PEP 517 wheel + non-editable `pip install` + `pip uninstall` + editable `pip install -e .` | Verified in isolated fresh-`HOME` venvs outside clone (`polaris_research-3.0.0-py3-none-any.whl`, ~281 KB) |
-| Standalone copied `polaris-compose/` and `polaris-ideate/` full-tree strict lint | `PASS` (0 errors, 0 warnings) |
-| Repository Markdown self-lint (`--tier index --strict --skip-invariants`) | `PASS` (0 errors, 0 warnings) |
+| Unit test suite (`test_polaris_core.py` + `test_polaris_v3.py` + `test_polaris_v31_v32.py`) | `117 / 117 OK` (0 skips; includes all 3 Grok audit rounds & wheel checks) |
+| Sibling `/gemini-grok-collab` bridge tests (`tests/test_bridge.py`) | `13 / 13 OK` (`-r` + `--add-dir` regression verified) |
+| Real PEP 517 wheel + non-editable install outside clone | Verified (`adapters.py`, `benchmark_v32.py`, `adapter status`, `eval-rag --help`, host layouts) |
+| Standalone copied `polaris-compose/` and `polaris-ideate/` full-tree strict lint | `PASS` (0 errors, 0 warnings; zero escaping `../../` links) |
+| Governed repository Markdown self-lint (`--tier index --strict --skip-invariants`) | `PASS` (`27 file(s), 0 error(s), 0 warning(s)`) |
+| Public STEM demo strict gates (`examples/fused-ring-organic-semiconductors/`) | `PASS` (`3 file(s), 0 error(s), 0 warning(s)`; 9/9 live DOIs, OTDV L2 `falsify-pass`) |
 | Research profile offline gate (`doctor --profile research --strict`) | `ok: True` with zero external adapters installed |
+| Case 4 dual-model blind claim-strength audit (`review.md`) | Holdout `20 / 20` (`100%` exact verb + qualifier + verdict agreement) |
 
 ---
 
@@ -131,47 +176,44 @@ python3 skills/polaris-compose/scripts/polaris.py doctor --profile research --st
 
 ---
 
-## 4. Next-Phase Roadmap & Backlog
+## 4. Roadmap & Remaining Execution Items
 
-### Immediate Repository Ops (Pending User Go-Ahead)
+### Completed in This Cycle
 
-- [ ] Initialize Git in `~/.gemini/config/plugins/polaris`, create initial
-  commit on `main`, and push to `git@github.com:MajestyV/POLARIS.git`.
-- [ ] Run an end-to-end `/polaris` pilot on the Latent Atomic Dynamics research
+- [x] Initialize Git in `~/.gemini/config/plugins/polaris`, create initial
+  commit on `main`, and push to `git@github.com:MajestyV/POLARIS.git` (`c8dd9d6`).
+- [x] Run an end-to-end `/polaris` pilot on the Latent Atomic Dynamics research
   direction (generating `.amc/research/{domain-brief.md,questions.json,evidence.json,story.md}`
-  and stress-testing `evals/v3_pressure_cases.md`).
+  and stress-testing all 5 cases of `evals/v3_pressure_cases.md`, refining
+  `review.md` to 100% holdout inter-rater agreement).
+- [x] Add opt-in v3.1 external adapter helper commands/guides (`adapters.py`,
+  `polaris adapter ...`, `adapters-guide.md`) for `MinerU`, `scansci-pdf`,
+  `paper-qa (contracrow)`, and `graphify --code-only`.
+- [x] Harden all 3 Grok Round 2 residual Low items (`.env` ScanSci +
+  `SCANSCI_LEGAL_ONLY=false` override, narrowed `LLM_BINDING` LightRAG
+  heuristic, narrowed `polaris_cli/cli.py` `ModuleNotFoundError`).
+- [x] Apply 1-line fix in sibling `/gemini-grok-collab` bridge (`grok_bridge.py`)
+  avoiding `--add-dir` with `--resume`.
+- [x] Enable opt-in v3.2 `graphify` curated Markdown note-graph adapter
+  (`note-graph`, raw `.pdf` rejected, bridges stamped `INFERRED` / `AMBIGUOUS`)
+  and build the pre-registered `>=200`-paper LightRAG falsifier harness
+  (`benchmark_v32.py`, `polaris eval-rag`, `evals/v32_lightrag_falsifier_protocol.md`).
+- [x] Ship full visual identity & README showcase suite (`assets/`, `119.7 KB`
+  total: SW-fade lift-off lockups, black-framed white graphite `assets/logo.svg`,
+  offline badges, synced `overview-hero.svg`, v3.1/v3.2 Figure 1, and
+  data-driven Figure 2) backed by the public reproducible STEM demo in
+  `examples/fused-ring-organic-semiconductors/` (9/9 live-verified Crossref/OpenAlex
+  DOIs, OTDV L2 `falsify-pass` with independent FD checks + negative control,
+  and pure-stdlib `amc-spec` kernel).
 
-### v3.1 — Optional External Adapter Wrappers & Bridge Polish
+### Pending External Environment & Release Ops
 
-- [ ] Add opt-in external adapter helper commands/guides (never required by
-  core) for:
-  1. `paper-processing` → `MinerU` escalation ladder with stable
-     `doc:{id}/tier:{t}/page:{p}/block:{b}` locators and explicit `--remote`
-     consent prompt.
-  2. `scansci-pdf` queue-first wrapper strictly locked to `legal_only`.
-  3. `paper-qa` (`contracrow`) two-step claim-conditioned contradiction runner
-     writing scored excerpts into `.amc/research/evidence.json`.
-  4. `graphify --code-only` + `graphify-mcp` advisory accelerator for Track B
-     cross-file call/impact analysis (Fortran/Julia/C++/Python/SV), keeping
-     POLARIS `amc-spec` as sole authority for contracts and VHDL/SPICE/Tcl.
-- [ ] Harden minor residual Low items noted in Grok Round 2 audit:
-  - Parse repo `.env` for ScanSci env keys in addition to config files /
-    process env, and let `SCANSCI_LEGAL_ONLY=false` override file
-    `download_strategy=legal_only`.
-  - Narrow `LLM_BINDING` LightRAG marker heuristic if non-LightRAG `.env`
-    false positives arise.
-  - Narrow `except ImportError` fallback in `polaris_cli/cli.py` to missing
-    `polaris_cli._mdspec` only.
-- [ ] Apply 1-line fix in sibling `/gemini-grok-collab` bridge
-  (`grok_bridge.py`) to avoid passing `--add-dir` together with `--resume` on
-  newer `grok` CLI versions.
-
-### v3.2 — Note Graph & Pre-Registered LightRAG Falsifier Gate
-
-- [ ] Enable opt-in `graphify` semantic note graphs strictly over curated
-  parsed Markdown notes (never raw PDFs via `pypdf`), stamping cross-community
-  bridges `INFERRED` / `AMBIGUOUS`.
-- [ ] Run pre-registered `>=200`-paper benchmark (`recall@10`, seeded
-  contradiction precision, token cost, p95 latency) comparing `LightRAG`
-  (`HOST=127.0.0.1` + `LIGHTRAG_API_KEY` + shared MinerU parse) vs.
-  `paper-qa + graphify` before deciding whether to add a LightRAG adapter.
+- [ ] **Live `>=200`-Paper External Benchmark Execution (Requires External Corpus & Installed Backends)**:
+  Once a frozen `>=200`-paper shared-MinerU Markdown corpus and local
+  `LightRAG` (`HOST=127.0.0.1` + `LIGHTRAG_API_KEY`) + `paper-qa` + `graphify`
+  installations are mounted, run `polaris eval-rag --manifest ... --baseline ...
+  --candidate ... --strict` to render the empirical Go/No-Go decision on adding
+  a LightRAG adapter.
+- [ ] **Release Cut (`v3.1.0` / `v3.2.0`)**: Bump `version` in `plugin.json`,
+  `pyproject.toml`, and `assets/badges/version.svg`, tag, and publish release
+  notes after visual/content post-push refinement.

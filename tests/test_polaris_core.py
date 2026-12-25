@@ -1079,7 +1079,9 @@ class HygieneCliAndLeakTests(AmcMarkdownTestCase):
         candidates = sorted(
             path
             for path in REPO_ROOT.rglob("*.md")
-            if "__pycache__" not in path.parts and ".git" not in path.parts
+            if "__pycache__" not in path.parts
+            and ".git" not in path.parts
+            and "examples" not in path.parts
         )
         references = SKILL_ROOT / "references"
         self.assertTrue(references.is_dir(), "references/ directory must exist")

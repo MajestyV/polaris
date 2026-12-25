@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 24" width="130" height="24" role="img" aria-label="POLARIS: v3.0.0">
+  <title>POLARIS: v3.0.0</title>
+  <rect x="0.5" y="0.5" width="129" height="23" rx="3" fill="#131C2B" stroke="#2D3F59" stroke-width="1"/>
+  <path d="M 68,1 L 127,1 Q 129,1 129,3 L 129,21 Q 129,23 127,23 L 68,23 Z" fill="#003478"/>
+  <line x1="68" y1="1" x2="68" y2="23" stroke="#2D3F59" stroke-width="1"/>
+  <text x="34.0" y="15.8" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="0.7" fill="#C4D3E3">POLARIS</text>
+  <text x="99.0" y="15.8" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="700" fill="#F1F5F9">v3.0.0</text>
+</svg>

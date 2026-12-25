@@ -9,3 +9,15 @@ build/
 .DS_Store
 Thumbs.db
 polaris_cli/_bundle/
+
+
+examples/*
+!examples/.gitkeep
+!examples/README.md
+!examples/fused-ring-organic-semiconductors/
+!examples/fused-ring-organic-semiconductors/**
+examples/fused-ring-organic-semiconductors/**/__pycache__/
+examples/fused-ring-organic-semiconductors/**/*.py[cod]
+examples/fused-ring-organic-semiconductors/**/*$py.class
+examples/fused-ring-organic-semiconductors/**/.DS_Store
+examples/fused-ring-organic-semiconductors/**/Thumbs.db

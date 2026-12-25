@@ -1,22 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="POLARIS">
+  <title>POLARIS</title>
   <defs>
-    <linearGradient id="polaris-ring" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#2563eb"/>
+    <linearGradient id="icon-b-arc-upper" gradientUnits="userSpaceOnUse" x1="-42" y1="16" x2="28" y2="-36">
+      <stop offset="0%" stop-color="#161A20" stop-opacity="0"/>
+      <stop offset="12%" stop-color="#161A20" stop-opacity="0.18"/>
+      <stop offset="45%" stop-color="#161A20" stop-opacity="0.82"/>
+      <stop offset="75%" stop-color="#161A20" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#161A20" stop-opacity="1"/>
     </linearGradient>
-    <linearGradient id="polaris-star" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f8fafc"/>
-      <stop offset="50%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
+    <linearGradient id="icon-b-arc-lower" gradientUnits="userSpaceOnUse" x1="-20" y1="45" x2="46" y2="-36">
+      <stop offset="0%" stop-color="#3A424D" stop-opacity="0"/>
+      <stop offset="12%" stop-color="#3A424D" stop-opacity="0.22"/>
+      <stop offset="48%" stop-color="#3A424D" stop-opacity="0.86"/>
+      <stop offset="78%" stop-color="#3A424D" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#3A424D" stop-opacity="1"/>
     </linearGradient>
   </defs>
-  <!-- Outer precision compass ring with >10% margin -->
-  <circle cx="128" cy="128" r="94" fill="none" stroke="url(#polaris-ring)" stroke-width="5" opacity="0.9"/>
-  <circle cx="128" cy="128" r="72" fill="none" stroke="#e53935" stroke-width="2.5" stroke-dasharray="10 8" opacity="0.85"/>
-  <!-- Diagonal minor star rays -->
-  <polygon points="128,128 176,80 144,128 176,176 128,144 80,176 112,128 80,80" fill="#0284c7" opacity="0.55"/>
-  <!-- Primary 4-point Polaris star -->
-  <polygon points="128,28 144,112 228,128 144,144 128,228 112,144 28,128 112,112" fill="url(#polaris-star)" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
-  <!-- Crimson epistemic core -->
-  <circle cx="128" cy="128" r="11" fill="#e53935" stroke="#ffffff" stroke-width="3"/>
+  <!-- Framed rounded-square white tile + deep graphite SW-fade lift-off emblem -->
+  <rect x="12" y="12" width="232" height="232" rx="44" fill="#FFFFFF" stroke="#161A20" stroke-width="8"/>
+  <g id="polaris-emblem" transform="translate(125.0,134.0) scale(1.480)">
+    <!-- 1. Upper semi-circular orbital arc (R=45, centered at (0,0), fades in from SW mouth -> climbs clockwise to NE) -->
+    <path d="M -41.72,16.86 A 45.0,45.0 0 0,1 38.97,-22.50"
+          fill="none" stroke="url(#icon-b-arc-upper)" stroke-width="4.80" stroke-linecap="butt"/>
+    <!-- 2. Lower mutual lift-off trajectory arc (fades in from SSW lip -> curves through SE & accelerates to NE) -->
+    <path d="M -19.0,45.5 C 14.0,40.0 37.5,14.0 54.0,-44.0 C 34.0,7.5 10.5,33.5 -20.5,41.0 Z" fill="url(#icon-b-arc-lower)"/>
+    <!-- 3. Sheared North Star (+11.5 deg polar meridian matching POLARIS + level horizon axis) -->
+    <path d="M 14.2,-68.0 L 5.19,-3.8 L 0.0,0.0 L -4.57,-4.6 Z M -10.8,52.0 L -4.26,3.4 L 0.0,0.0 L 4.15,4.2 Z" fill="#161A20"/>
+    <path d="M 64.0,0.0 L 4.0,-4.60 L 0.0,0.0 L 4.0,4.60 Z M -54.0,0.0 L -4.0,-3.77 L 0.0,0.0 L -4.0,3.77 Z" fill="#161A20"/>
+    <circle cx="0" cy="0" r="5.07" fill="#161A20"/>
+  </g>
 </svg>

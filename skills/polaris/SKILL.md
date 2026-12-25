@@ -27,16 +27,19 @@ at once. Route to the active stage skill or dispatch the bundled subagents
 | Stage | User intent | Delegate / load | Output artifact & gate |
 | --- | --- | --- | --- |
 | **Stage 0 — Diverge & Frame** | Rough idea, stuck project, thesis/grant topic, contradiction search | `/polaris-ideate` (or subagent `polaris-diverge`) | `.amc/research/domain-brief.md`, `.amc/research/questions.json` (Good Question Card with rivals, falsifier, 2-week pilot) |
-| **Stage 1 — Acquire & Synthesize** | Literature search, PDF download, equation/table extraction, multi-PDF evidence or contradiction check | Installed `scientific-literature` skills; optional adapters probed via `polaris doctor --profile research` | `.amc/research/evidence.json` (locator-anchored excerpts + `EXTRACTED`/`INFERRED` provenance) |
+| **Stage 1 — Acquire & Synthesize** | Literature search, PDF download, equation/table extraction, multi-PDF evidence or contradiction check | Installed `scientific-literature` skills; optional adapters probed via `polaris adapter status` or `polaris doctor --profile research` | `.amc/research/evidence.json` (locator-anchored excerpts + `EXTRACTED`/`INFERRED` provenance) |
 | **Stage 2 — Derive, Code & Falsify** | First-principles derivation, OTDV check, executable falsification sidecar, spec-to-code/HDL/SPICE contract | `/polaris-compose` (Tracks A & B); optional `/gemini-grok-collab` blind audit | `docs/*.md` (`theory`/`spec`), `.amc/derivations.json` (`falsify-pass`) |
 | **Stage 3 — Story, Draft & Audit** | Paper story, figure order, manuscript draft, overclaim audit, citation check, strict lint | `/polaris-compose` (Track C: `story` / `manuscript` / `review`) + subagent `polaris-audit` | `.amc/research/story.md`, `docs/*.md` (`manuscript`), `.amc/citations.json` (`ledger-verified`) |
 
 ## Evidence & Adapter Partition (Zero-Bloat Ladder)
 
-Run `polaris doctor --profile research` (or
-`python3 ../polaris-compose/scripts/polaris.py doctor --profile research`) once
-per project to inspect available optional adapters. Core workflows never require
-any external adapter.
+Run `polaris adapter status` or `polaris doctor --profile research` (or
+`python3 ../polaris-compose/scripts/polaris.py adapter status`) once per project
+to inspect available optional adapters. Invoke wrappers as `polaris adapter ...`
+(`parse-escalate`, `scansci-queue`, `contracrow`, `code-graph`, `note-graph`).
+Keep LightRAG behind `polaris eval-rag`. Core workflows never require any
+external adapter. The compose adapter manual is
+[adapters-guide.md](../polaris-compose/references/adapters-guide.md).
 
 1. **Discovery**: Prefer installed `scientific-literature` skills
    (`literature-search-openalex`, `literature-search-arxiv`, `pubmed-database`)
@@ -88,4 +91,6 @@ Never promote a divergent draft into a governed `theory`, `spec`, or
 ```bash
 polaris research-init --topic "Your Research Topic"
 polaris doctor --profile research
+polaris adapter status
+polaris eval-rag --help
 ```

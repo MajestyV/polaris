@@ -1,0 +1,34 @@
+{
+  "schema": "polaris.questions/v1",
+  "topic": "Fused-Ring Molecular Organic Semiconductors",
+  "cards": [
+    {
+      "id": "Q1",
+      "status": "graduated",
+      "working_title": "Hopping-to-Transient-Localization Crossover in Fused-Ring Molecular Crystals",
+      "research_question": "Across rigid fused-ring molecular semiconductors (acenes, thienoacenes, and FREAs), where does non-adiabatic Marcus hopping quantitatively fail as a predictor of field-effect mobility relative to dynamic-disorder transient localization?",
+      "why_it_matters": "Rational molecular design and deposition engineering (vacuum evaporation vs. meniscus-guided crystallization) depend on whether mobility is bottlenecked by intramolecular reorganization energy (lambda) or intermolecular thermal lattice fluctuations.",
+      "core_assumption_challenged": "The common textbook shortcut of extrapolating Marcus hopping mobility directly to high-mobility fused-ring crystals (|J| ~ lambda) without checking the non-adiabatic ceiling or contact-resistance artifacts.",
+      "competing_hypotheses": [
+        "H1 (Non-Adiabatic Hopping): Mobility scales as |J|^2 * lambda^(-1/2) * exp(-lambda / (4 k_B T)) and increases with temperature whenever |J| / lambda << 1.",
+        "H2 (Transient Localization): When |J| approaches lambda in ordered 2D herringbone/brickwork crystals (e.g., rubrene, C8-BTBT), dynamic intermolecular disorder governs mobility and produces band-like d(mu)/dT < 0."
+      ],
+      "discriminating_test": "Compare temperature-dependent four-probe Hall and gated mobility d(mu)/dT together with |J|/lambda bounds across vacuum-evaporated vs. solution-sheared single-crystal domains of matched thickness.",
+      "falsifier": "If ordered fused-ring crystals with |J| / lambda < 0.1 systematically show robust four-probe band-like d(mu)/dT < 0 free of contact-resistance artifacts, the simple |J| / lambda non-adiabatic guard is falsified.",
+      "two_week_pilot": "Implement a zero-dependency Marcus-Einstein kernel with explicit |J|/lambda guard and OTDV L2 falsification sidecar (including negative control), then benchmark against published literature regimes across pentacene, DNTT, C8-BTBT, and Y6.",
+      "strongest_rejection_risk": "Apparent high mobilities extracted from two-terminal OFET transfer curves can be inflated by non-linear contact resistance (AMBIGUOUS), confounding intrinsic transport mechanism tests.",
+      "provenance_seeds": [
+        "ev-1",
+        "ev-2",
+        "ev-3",
+        "ev-4"
+      ]
+    }
+  ],
+  "killed_candidates": [
+    {
+      "id": "Q0-killed",
+      "reason": "Too broad and unfalsifiable: 'Which organic semiconductor is best for all future electronics?'"
+    }
+  ]
+}

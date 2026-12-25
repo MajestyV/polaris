@@ -68,8 +68,8 @@ drift apart:
 
 | Level | Canonical verb family | Minimum evidence required |
 | --- | --- | --- |
-| **1** | `observes`, `suggests`, `is consistent with` | Direct observation, exploratory trace, or single-regime qualitative evidence |
-| **2** | `correlates with`, `is associated with` | Statistical or empirical association across samples without causal intervention |
+| **1** | `observes`, `suggests`, `is consistent with` | Direct observation, exploratory trace, descriptive curve fit without a correlation statistic, or unmatched-budget benchmark |
+| **2** | `correlates with`, `is associated with` | Explicit statistical association metric or cross-sample regression without out-of-sample prediction or causal intervention |
 | **3** | `predicts` | Out-of-sample, held-out, or forward quantitative prediction with error bounds |
 | **4** | `improves under a matched setting` | Controlled comparison or ablation at matched budget, split, seeds, or PVT corner |
 | **5** | `causes`, `proves` | Controlled causal intervention, rigorous mathematical proof, or falsified physical derivation |
@@ -80,9 +80,9 @@ Attach any qualifier below **only** when its dedicated evidence gate is met:
 
 | Qualifier | Meaning | Evidence gate required |
 | --- | --- | --- |
-| **`Mechanism`** | Explains *how* X produces Y through pathway or operator Z | Direct mechanistic readout, ablation of Z, or verified physical derivation—never pure correlation |
-| **`Generality`** | Pattern holds across multiple systems, regimes, compositions, or corners | Multi-system or OOD validation explicitly bounding the tested domain |
-| **`Application`** | Result guides practical design, control, synthesis, or policy | Demonstration under realistic operating constraints, cost, or deployment trade-offs |
+| **`Mechanism`** | Explains *how* X produces Y through a specific mediating pathway or physical operator Z | Direct mechanistic readout, causal ablation/intervention on mediator Z, or verified physical derivation of a mediating mechanism—not a pure mathematical convergence theorem or black-box comparison |
+| **`Generality`** | Pattern holds across multiple distinct systems, cohorts, datasets, compositions, or physical regimes | Multi-system, multi-cohort, or OOD validation explicitly bounding the tested domain—testing operating/PVT corners of a single device or architecture alone does not satisfy `Generality` |
+| **`Application`** | Result guides practical design, control, synthesis, or policy | Explicit evaluation of realistic operating constraints, deployment cost/area/power/energy trade-offs, or clinical/production feasibility—matching a lab benchmark budget alone does not satisfy `Application` |
 
 Dropping a scope caveat or uncertainty bound is equivalent to moving up the
 scale. Adding an unwarranted hedge that buries verified evidence is a downward

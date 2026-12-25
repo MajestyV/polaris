@@ -1,0 +1,97 @@
+{
+  "schema": "polaris.evidence/v1",
+  "topic": "Fused-Ring Molecular Organic Semiconductors",
+  "note": "Advisory evidence candidate pool only. Never copy directly into ## References; verify identifiers into .amc/citations.json first.",
+  "entries": [
+    {
+      "id": "ev-1",
+      "claim": "Silylethynyl functionalization converts herringbone pentacene into soluble 2D brickwork pi-stacked crystals suitable for solution processing.",
+      "provenance": "EXTRACTED",
+      "locator": "doi:10.1021/cr050966z#section:functionalized-acenes",
+      "support": "source_backed",
+      "source": "Anthony (2006) Chem. Rev.",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    },
+    {
+      "id": "ev-2",
+      "claim": "Thienoacene cores (BTBT, DNTT) lower the HOMO level and preserve 2D herringbone coupling, yielding air-stable high-mobility p-channel crystals.",
+      "provenance": "EXTRACTED",
+      "locator": "doi:10.1002/adma.201102007#section:thienoacenes",
+      "support": "source_backed",
+      "source": "Takimiya et al. (2011) Adv. Mater.",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    },
+    {
+      "id": "ev-3",
+      "claim": "Non-adiabatic Marcus charge-transfer rate scales quadratically with transfer integral |J|^2 and exponentially with -lambda / (4 k_B T) at zero driving force.",
+      "provenance": "EXTRACTED",
+      "locator": "doi:10.1021/cr050140x#section:charge-transfer-theory",
+      "support": "source_backed",
+      "source": "Coropceanu et al. (2007) Chem. Rev.",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    },
+    {
+      "id": "ev-4",
+      "claim": "Dynamic intermolecular lattice disorder induces transient localization in high-mobility molecular crystals, explaining band-like d(mu)/dT < 0 beyond hopping.",
+      "provenance": "EXTRACTED",
+      "locator": "doi:10.1038/s41563-020-0647-2#section:transient-localization",
+      "support": "source_backed",
+      "source": "Fratini et al. (2020) Nat. Mater.",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    },
+    {
+      "id": "ev-5",
+      "claim": "Inkjet antisolvent printing of C8-BTBT and meniscus-guided solution shearing grow aligned single-crystalline thin films over large substrates.",
+      "provenance": "EXTRACTED",
+      "locator": "doi:10.1038/nature10313;doi:10.1038/nmat3650",
+      "support": "source_backed",
+      "source": "Minemawari et al. (2011) Nature; Diao et al. (2013) Nat. Mater.",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    },
+    {
+      "id": "ev-6",
+      "claim": "Fused-ring electron acceptor Y6 with an electron-deficient benzothiadiazole core enabled single-junction organic solar cells exceeding 15% efficiency.",
+      "provenance": "EXTRACTED",
+      "locator": "doi:10.1016/j.joule.2019.01.004#abstract",
+      "support": "source_backed",
+      "source": "Yuan et al. (2019) Joule",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    },
+    {
+      "id": "ev-7",
+      "claim": "Pairing rigid fused heteroacene cores (low lambda) with meniscus-guided single-crystal alignment suppresses grain-boundary traps and shifts transport toward the transient-localization regime.",
+      "provenance": "INFERRED",
+      "locator": "synthesis:ev-2+ev-4+ev-5",
+      "support": "advisory",
+      "source": "Cross-paper synthesis (Takimiya 2011 + Diao 2013 + Fratini 2020)",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    },
+    {
+      "id": "ev-8",
+      "claim": "Reported >20 cm^2/(V*s) mobilities in short-channel organic transistors remain contested when two-terminal extraction is uncorrected for gate-dependent contact resistance.",
+      "provenance": "AMBIGUOUS",
+      "locator": "doi:10.1002/adma.201304346#section:contact-resistance",
+      "support": "advisory",
+      "source": "Sirringhaus (2014) Adv. Mater. & follow-up metrology debate",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    },
+    {
+      "id": "ev-9",
+      "claim": "Multi-year ambient-air and electrical bias-stress stability kinetics of deep-LUMO n-type fused-ring crystals under standardized organic CMOS operating corners remain unresolved.",
+      "provenance": "UNKNOWN",
+      "locator": "",
+      "support": "advisory",
+      "source": "Open frontier gap (Stage 0/1 brief)",
+      "citation_eligible": false,
+      "requires_citation_verification": true
+    }
+  ]
+}

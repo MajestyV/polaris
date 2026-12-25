@@ -63,12 +63,15 @@ _ANTIGRAVITY_LIT_SKILLS: tuple[str, ...] = (
 )
 
 _WIDE_BIND_HOSTS = frozenset({"", "0.0.0.0", "::", "*"})
-_LIGHTRAG_KEYS = frozenset(
+_LIGHTRAG_STRONG_KEYS = frozenset({"EMBEDDING_BINDING", "LLM_BINDING_HOST", "EMBEDDING_BINDING_HOST"})
+_LIGHTRAG_COMPANION_KEYS = frozenset(
     {
-        "LLM_BINDING",
-        "EMBEDDING_BINDING",
-        "LLM_BINDING_HOST",
-        "EMBEDDING_BINDING_HOST",
+        "EMBEDDING_DIM",
+        "WORKING_DIR",
+        "INPUT_DIR",
+        "MAX_ASYNC",
+        "AUTH_ACCOUNTS",
+        "EMBEDDING_MODEL",
     }
 )
 
@@ -145,11 +148,25 @@ def _is_populated(value: Any) -> bool:
     return bool(value)
 
 
+def _lightrag_env_has_marker(kv: Mapping[str, str], *, lightrag_binary_available: bool) -> bool:
+    """Return True when a `.env` mapping looks like LightRAG rather than a generic LLM file."""
+    if any(k.startswith("LIGHTRAG") for k in kv):
+        return True
+    if any(k in _LIGHTRAG_STRONG_KEYS for k in kv):
+        return True
+    if "LLM_BINDING" in kv and (
+        lightrag_binary_available or any(k in _LIGHTRAG_COMPANION_KEYS for k in kv)
+    ):
+        return True
+    return False
+
+
 def _check_lightrag_env_security(
     repo_root: Path,
     *,
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
+    lightrag_binary_available: bool = False,
 ) -> list[str]:
     """Warn if LightRAG config/env binds wide (or omits HOST, defaulting to 0.0.0.0) without auth."""
     warnings: list[str] = []
@@ -172,7 +189,7 @@ def _check_lightrag_env_security(
         except OSError:
             continue
         kv = _parse_dotenv(text)
-        has_marker = any(k.startswith("LIGHTRAG") or k in _LIGHTRAG_KEYS for k in kv)
+        has_marker = _lightrag_env_has_marker(kv, lightrag_binary_available=lightrag_binary_available)
         if not has_marker:
             continue
         inspected_lightrag_file = True
@@ -271,21 +288,86 @@ def _extract_scansci_fields_from_file(path: Path) -> tuple[str | None, bool | No
     return strategy, scihub
 
 
+def _iter_dotenv_files(repo_root: Path, cwd: Path | None) -> list[Path]:
+    """Return existing `.env` files from repo_root then cwd, deduplicated by resolve()."""
+    env_files: list[Path] = []
+    seen_paths: set[Path] = set()
+    for base in (repo_root, cwd):
+        if base is None:
+            continue
+        candidate = (base / ".env").resolve()
+        if candidate not in seen_paths and candidate.is_file():
+            seen_paths.add(candidate)
+            env_files.append(candidate)
+    return env_files
+
+
+def _read_dotenv_file(path: Path) -> dict[str, str]:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    return _parse_dotenv(text)
+
+
+def _apply_scansci_override_layer(
+    kv: Mapping[str, str],
+    *,
+    source_label: str,
+    checked_sources: list[str],
+    effective_strategy: str | None,
+    effective_scihub: bool | None,
+) -> tuple[str | None, bool | None]:
+    """Apply one ScanSci override layer (`dotenv` or process `env`) with fail-closed LEGAL_ONLY."""
+    strategy = (kv.get("SCANSCI_DOWNLOAD_STRATEGY") or "").strip()
+    if strategy:
+        checked_sources.append(f"{source_label}:SCANSCI_DOWNLOAD_STRATEGY")
+        effective_strategy = strategy
+    scihub = _parse_bool_flag(kv.get("SCANSCI_SCIHUB_ENABLED"))
+    if scihub is not None:
+        checked_sources.append(f"{source_label}:SCANSCI_SCIHUB_ENABLED")
+        effective_scihub = scihub
+    legal = _parse_bool_flag(kv.get("SCANSCI_LEGAL_ONLY"))
+    if legal is not None:
+        checked_sources.append(f"{source_label}:SCANSCI_LEGAL_ONLY")
+        if legal is False:
+            # Fail-closed: an explicit false always wins over a lower-layer or same-layer legal_only.
+            effective_strategy = "non_legal_only"
+        elif effective_strategy is None:
+            # True only fills a missing strategy; it does not hide an explicit non-legal strategy.
+            effective_strategy = "legal_only"
+    return effective_strategy, effective_scihub
+
+
 def _check_scansci_compliance(
     repo_root: Path,
     *,
     binary_available: bool,
     home_dir: Path | None = None,
+    cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Inspect ScanSci config/env offline so `legal_only` is genuinely verified when present."""
     active_env = os.environ if env is None else env
     home = home_dir or Path.home()
+    dotenv_files = _iter_dotenv_files(repo_root, cwd)
+    dotenv_maps: list[tuple[Path, dict[str, str]]] = [
+        (path, _read_dotenv_file(path)) for path in dotenv_files
+    ]
 
     candidates: list[Path] = []
     explicit_cfg = (active_env.get("SCANSCI_CONFIG") or "").strip()
     if explicit_cfg:
         candidates.append(Path(explicit_cfg).expanduser())
+    else:
+        for env_file, kv in dotenv_maps:
+            dotenv_cfg = (kv.get("SCANSCI_CONFIG") or "").strip()
+            if not dotenv_cfg:
+                continue
+            cfg_path = Path(dotenv_cfg).expanduser()
+            if not cfg_path.is_absolute():
+                cfg_path = env_file.parent / cfg_path
+            candidates.append(cfg_path)
     for name in (
         "scansci.json",
         "scansci.yaml",
@@ -330,22 +412,23 @@ def _check_scansci_compliance(
         if sci is not None and effective_scihub is None:
             effective_scihub = sci
 
-    # Process environment overrides config files.
-    env_strategy = (active_env.get("SCANSCI_DOWNLOAD_STRATEGY") or "").strip()
-    if env_strategy:
-        checked_sources.append("env:SCANSCI_DOWNLOAD_STRATEGY")
-        effective_strategy = env_strategy
-    env_scihub = _parse_bool_flag(active_env.get("SCANSCI_SCIHUB_ENABLED"))
-    if env_scihub is not None:
-        checked_sources.append("env:SCANSCI_SCIHUB_ENABLED")
-        effective_scihub = env_scihub
-    env_legal = _parse_bool_flag(active_env.get("SCANSCI_LEGAL_ONLY"))
-    if env_legal is not None:
-        checked_sources.append("env:SCANSCI_LEGAL_ONLY")
-        if env_legal and effective_strategy is None:
-            effective_strategy = "legal_only"
-        elif not env_legal and effective_strategy is None:
-            effective_strategy = "non_legal_only"
+    # Precedence: config files < `.env` files < process env.
+    for env_file, kv in dotenv_maps:
+        effective_strategy, effective_scihub = _apply_scansci_override_layer(
+            kv,
+            source_label=f"dotenv:{env_file.as_posix()}",
+            checked_sources=checked_sources,
+            effective_strategy=effective_strategy,
+            effective_scihub=effective_scihub,
+        )
+
+    effective_strategy, effective_scihub = _apply_scansci_override_layer(
+        active_env,
+        source_label="env",
+        checked_sources=checked_sources,
+        effective_strategy=effective_strategy,
+        effective_scihub=effective_scihub,
+    )
 
     warnings: list[str] = []
     if effective_scihub is True:
@@ -543,11 +626,13 @@ def probe_research_environment(
         repo_root,
         cwd=cwd if cwd is not None else Path.cwd(),
         env=active_env,
+        lightrag_binary_available=bool(adapters["lightrag"]["available"]),
     )
     download_policy, compliance_warnings = _check_scansci_compliance(
         repo_root,
         binary_available=bool(adapters["scansci-pdf"]["available"]),
         home_dir=home,
+        cwd=cwd if cwd is not None else Path.cwd(),
         env=active_env,
     )
     artifacts = validate_research_artifacts(repo_root)

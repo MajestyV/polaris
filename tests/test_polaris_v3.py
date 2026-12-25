@@ -152,7 +152,7 @@ class PolarisResearchProfileTests(unittest.TestCase):
         self.assertTrue(any("0.0.0.0" in w for w in info_quoted["security_warnings"]))
 
         # 3. Omitted HOST (upstream default is 0.0.0.0!) without API key -> warn
-        (self.root / ".env").write_text("LLM_BINDING=openai\n", encoding="utf-8")
+        (self.root / ".env").write_text("LLM_BINDING=openai\nEMBEDDING_BINDING=openai\n", encoding="utf-8")
         info_omitted = probe_research_environment(self.root, cwd=self.root, env={}, which_fn=lambda _: None)
         self.assertTrue(any("defaults to 0.0.0.0" in w for w in info_omitted["security_warnings"]))
 
@@ -193,6 +193,14 @@ class PolarisResearchProfileTests(unittest.TestCase):
         )
         safe = probe_research_environment(self.root, cwd=self.root, env={}, which_fn=lambda _: None)
         self.assertEqual(safe["security_warnings"], [])
+
+        # 7. Generic app `.env` with LLM_BINDING + PORT/LLM_MODEL (no LightRAG markers or binary) -> zero false positives.
+        (self.root / ".env").write_text(
+            "LLM_BINDING=openai\nPORT=8080\nLLM_MODEL=gpt-4o-mini\n",
+            encoding="utf-8",
+        )
+        generic_app = probe_research_environment(self.root, cwd=self.root, env={}, which_fn=lambda _: None)
+        self.assertEqual(generic_app["security_warnings"], [])
 
     def test_scansci_legal_only_compliance_probe_and_doctor_strict_gate(self) -> None:
         fresh_home = self.root / "home"
@@ -266,6 +274,110 @@ class PolarisResearchProfileTests(unittest.TestCase):
         )
         self.assertEqual(compliant["download_policy"]["status"], "verified_legal_only")
         self.assertEqual(compliant["compliance_warnings"], [])
+
+    def test_lone_llm_binding_without_lightrag_is_not_a_security_false_positive(self) -> None:
+        (self.root / ".env").write_text("LLM_BINDING=openai\n", encoding="utf-8")
+        info = probe_research_environment(self.root, cwd=self.root, env={}, which_fn=lambda _: None)
+        self.assertEqual(info["security_warnings"], [])
+
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "polaris.py"),
+                "doctor",
+                "--profile",
+                "research",
+                "--repo-root",
+                str(self.root),
+                "--strict",
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(json.loads(proc.stdout)["ok"])
+
+    def test_scansci_dotenv_keys_and_legal_only_false_override(self) -> None:
+        fresh_home = self.root / "home"
+        fresh_home.mkdir()
+        fake_which = lambda name: "/usr/local/bin/scansci-pdf" if name == "scansci-pdf" else None
+        cfg_file = self.root / "scansci.yaml"
+        cfg_file.write_text("download_strategy: legal_only\nscihub_enabled: false\n", encoding="utf-8")
+
+        (self.root / ".env").write_text(
+            "SCANSCI_CONFIG=scansci.yaml\nSCANSCI_DOWNLOAD_STRATEGY=legal_only\nSCANSCI_SCIHUB_ENABLED=false\n",
+            encoding="utf-8",
+        )
+        dotenv_ok = probe_research_environment(
+            self.root,
+            home_dir=fresh_home,
+            cwd=self.root,
+            env={},
+            which_fn=fake_which,
+        )
+        self.assertEqual(dotenv_ok["download_policy"]["status"], "verified_legal_only")
+        self.assertEqual(dotenv_ok["compliance_warnings"], [])
+        checked = " ".join(dotenv_ok["download_policy"]["checked_sources"])
+        self.assertIn("SCANSCI_DOWNLOAD_STRATEGY", checked)
+        self.assertIn("SCANSCI_SCIHUB_ENABLED", checked)
+
+        (self.root / ".env").write_text("SCANSCI_CONFIG=scansci.yaml\nSCANSCI_SCIHUB_ENABLED=true\n", encoding="utf-8")
+        scihub_on = probe_research_environment(
+            self.root,
+            home_dir=fresh_home,
+            cwd=self.root,
+            env={},
+            which_fn=fake_which,
+        )
+        self.assertEqual(scihub_on["download_policy"]["status"], "non_compliant")
+        self.assertTrue(any("scihub_enabled=true" in w for w in scihub_on["compliance_warnings"]))
+
+        (self.root / ".env").write_text(
+            "SCANSCI_CONFIG=scansci.yaml\nSCANSCI_DOWNLOAD_STRATEGY=fastest\n",
+            encoding="utf-8",
+        )
+        strategy_override = probe_research_environment(
+            self.root,
+            home_dir=fresh_home,
+            cwd=self.root,
+            env={},
+            which_fn=fake_which,
+        )
+        self.assertEqual(strategy_override["download_policy"]["effective_strategy"], "fastest")
+        self.assertEqual(strategy_override["download_policy"]["status"], "non_compliant")
+
+        (self.root / ".env").write_text("SCANSCI_CONFIG=scansci.yaml\nSCANSCI_LEGAL_ONLY=false\n", encoding="utf-8")
+        legal_false = probe_research_environment(
+            self.root,
+            home_dir=fresh_home,
+            cwd=self.root,
+            env={},
+            which_fn=fake_which,
+        )
+        self.assertEqual(legal_false["download_policy"]["effective_strategy"], "non_legal_only")
+        self.assertEqual(legal_false["download_policy"]["status"], "non_compliant")
+        self.assertTrue(any("legal_only" in w for w in legal_false["compliance_warnings"]))
+
+        proc_fail = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "polaris.py"),
+                "doctor",
+                "--profile",
+                "research",
+                "--repo-root",
+                str(self.root),
+                "--strict",
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc_fail.returncode, 1, proc_fail.stdout + proc_fail.stderr)
+        self.assertFalse(json.loads(proc_fail.stdout)["ok"])
 
     def test_research_init_and_artifact_validation_gates(self) -> None:
         written = scaffold_research_workspace(self.root, topic="Constant-Potential Interfaces")
@@ -500,9 +612,11 @@ class PolarisInstallerAndStandaloneTests(unittest.TestCase):
             )
             self.assertEqual(proc_build.returncode, 0, proc_build.stdout + proc_build.stderr)
 
-        # Confirm zero top-level `amc_mdspec` pollution in installed site-packages.
+        # Confirm zero top-level `amc_mdspec` pollution in installed site-packages, and verify v3.1/v3.2 modules bundled.
         self.assertFalse((site_dir / "amc_mdspec").exists())
         self.assertTrue((site_dir / "polaris_cli" / "_mdspec" / "cli.py").is_file())
+        self.assertTrue((site_dir / "polaris_cli" / "_mdspec" / "adapters.py").is_file())
+        self.assertTrue((site_dir / "polaris_cli" / "_mdspec" / "benchmark_v32.py").is_file())
         self.assertTrue((site_dir / "polaris_cli" / "_bundle" / "plugin.json").is_file())
 
         outside_cwd = self.root / "outside_work"
@@ -543,6 +657,13 @@ class PolarisInstallerAndStandaloneTests(unittest.TestCase):
         self.assertEqual(p_res.returncode, 0, p_res.stdout + p_res.stderr)
         self.assertTrue(json.loads(p_res.stdout)["ok"])
 
+        p_adp = run_wheel_cli("adapter", "status", "--strict", "--json")
+        self.assertEqual(p_adp.returncode, 0, p_adp.stdout + p_adp.stderr)
+        self.assertTrue(json.loads(p_adp.stdout)["ok"])
+
+        p_eval_help = run_wheel_cli("eval-rag", "--help")
+        self.assertEqual(p_eval_help.returncode, 0, p_eval_help.stdout + p_eval_help.stderr)
+
         # 3. `polaris install --dry-run` works WITHOUT `--source` from outside the clone!
         p_dry = run_wheel_cli("install", "--dry-run", "--json")
         self.assertEqual(p_dry.returncode, 0, p_dry.stdout + p_dry.stderr)
@@ -576,6 +697,70 @@ class PolarisInstallerAndStandaloneTests(unittest.TestCase):
         proj_data = json.loads(p_proj_doc.stdout)
         self.assertTrue(proj_data["ok"])
         self.assertTrue(proj_data["skill_root"].endswith(".agents/skills/polaris-compose"), proj_data["skill_root"])
+
+
+class PolarisCliImportHardeningTests(unittest.TestCase):
+    def test_clone_fallback_import_succeeds_without_bundled_mdspec(self) -> None:
+        self.assertTrue(callable(polaris_cli_main))
+
+    def test_narrowed_module_not_found_does_not_swallow_unrelated_importerror(self) -> None:
+        import importlib
+        import importlib.machinery
+        import types
+
+        import polaris_cli.cli as cli_mod
+
+        saved_cli = sys.modules.get("polaris_cli.cli")
+        saved_pkg = sys.modules.get("polaris_cli._mdspec")
+        saved_sub = sys.modules.get("polaris_cli._mdspec.cli")
+
+        fake_pkg = types.ModuleType("polaris_cli._mdspec")
+        fake_pkg.__path__ = []  # type: ignore[attr-defined]
+        fake_pkg.__package__ = "polaris_cli._mdspec"
+
+        class _UnrelatedMissingLoader:
+            def create_module(self, spec):  # noqa: ANN001
+                return None
+
+            def exec_module(self, module):  # noqa: ANN001
+                raise ModuleNotFoundError(
+                    "No module named 'unrelated_internal_dep'",
+                    name="unrelated_internal_dep",
+                )
+
+        class _UnrelatedMissingFinder:
+            def find_spec(self, fullname, path, target=None):  # noqa: ANN001
+                if fullname == "polaris_cli._mdspec.cli":
+                    return importlib.machinery.ModuleSpec(fullname, _UnrelatedMissingLoader())
+                return None
+
+        finder = _UnrelatedMissingFinder()
+        sys.modules.pop("polaris_cli.cli", None)
+        sys.modules["polaris_cli._mdspec"] = fake_pkg
+        sys.modules.pop("polaris_cli._mdspec.cli", None)
+        sys.meta_path.insert(0, finder)
+        try:
+            with self.assertRaises(ModuleNotFoundError) as ctx:
+                importlib.import_module("polaris_cli.cli")
+            self.assertEqual(ctx.exception.name, "unrelated_internal_dep")
+        finally:
+            if finder in sys.meta_path:
+                sys.meta_path.remove(finder)
+            sys.modules.pop("polaris_cli.cli", None)
+            if saved_cli is not None:
+                sys.modules["polaris_cli.cli"] = saved_cli
+            else:
+                sys.modules.pop("polaris_cli.cli", None)
+            if saved_pkg is not None:
+                sys.modules["polaris_cli._mdspec"] = saved_pkg
+            else:
+                sys.modules.pop("polaris_cli._mdspec", None)
+            if saved_sub is not None:
+                sys.modules["polaris_cli._mdspec.cli"] = saved_sub
+            else:
+                sys.modules.pop("polaris_cli._mdspec.cli", None)
+            importlib.import_module("polaris_cli.cli")
+            self.assertIs(sys.modules["polaris_cli.cli"], cli_mod)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+{
+  "schema": "amc.config/v1",
+  "require_docs_tier": true,
+  "require_verified_citations": true,
+  "require_claim_audit": true,
+  "require_verified_derivations": true
+}

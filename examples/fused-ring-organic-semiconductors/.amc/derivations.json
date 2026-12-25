@@ -1,0 +1,68 @@
+{
+  "schema": "amc.derivations/v1",
+  "records": [
+    {
+      "file": "docs/theory.md",
+      "file_sha256": "aec6aaedd8e463e3b07d0475a96e5b99f0aa03bae19d0362ceaec6e3fa44e609",
+      "eq_hashes": {
+        "1": "4c5442c5114b1bc4e60344f83788a5900820200f1b094562674904205552d4a7",
+        "2": "4a7125510b546dd2bb33fcbbf0d83a28f3ec0a39106463b6c3454bef2fcfb91f"
+      },
+      "expr_hashes": {
+        "S2": "1b7ff80f68f8bcc09ad29d0b5fb7ad755451aba89b8457cbcb6c2da243133d51"
+      },
+      "sidecar_path": "scripts/falsify_marcus.py",
+      "sidecar_sha256": "1cb4a13844bcc3a1574ce3dfa8503c1422ef8311680c48daf7100f38feb460aa",
+      "status": "falsify-pass",
+      "seed": 42,
+      "samples": 64,
+      "h": 1e-06,
+      "tol": 1e-05,
+      "checks": [
+        {
+          "step_id": "S2",
+          "status": "falsify-pass",
+          "valid_samples": 64,
+          "max_residual": 7.105427357601002e-15,
+          "seed": 42,
+          "samples": 64,
+          "h": 1e-06,
+          "tol": 1e-05,
+          "backend": "stdlib-fuzz"
+        },
+        {
+          "step_id": "S1",
+          "obligation": "fd_coupling_elasticity",
+          "status": "falsify-pass",
+          "detail": "d(ln k_ET)/d(ln |J|)=2.0000000000, err=3.33e-11"
+        },
+        {
+          "step_id": "S1",
+          "obligation": "fd_arrhenius_activation_barrier",
+          "status": "falsify-pass",
+          "detail": "E_a_fd=0.03500000 eV vs lam/4=0.03500000 eV, rel_err=1.58e-10"
+        },
+        {
+          "step_id": "S2",
+          "obligation": "einstein_scaling_and_monotonicity",
+          "status": "falsify-pass",
+          "detail": "mu_2d=0.1530 cm^2/(V*s), dim_err=0.00e+00, a2_err=0.00e+00"
+        },
+        {
+          "step_id": "S1",
+          "obligation": "negative_control_barrier_factor",
+          "status": "falsify-pass",
+          "detail": "corrupted barrier rejected with rel_err=0.9828"
+        },
+        {
+          "step_id": "S2",
+          "obligation": "nonadiabatic_guard_and_ofet_sanity",
+          "status": "falsify-pass",
+          "detail": "hopping_ok=True, strong_coupling_flagged=True, I_Dsat=2.851e-06 A"
+        }
+      ],
+      "open_obligations": [],
+      "verified_at": "2026-12-24T14:41:29Z"
+    }
+  ]
+}
