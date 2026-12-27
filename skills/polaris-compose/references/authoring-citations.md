@@ -23,13 +23,27 @@ shape and match, placeholder blocking, and insecure `http://` blocking. Venue
 cues cover broad STEM literature, including physics, chemistry, materials,
 semiconductor, VLSI/EDA, and machine-learning venues.
 
+Layer 1 also applies two deterministic identifier rules:
+
+- `DUPLICATE_REF_IDENTIFIER` (error): two reference entries in `## References`
+  share the same normalized DOI or arXiv identifier.
+- `DUPLICATE_WORK` (warning): an arXiv reference entry's ledger
+  `published_doi` matches another entry's normalized DOI in the same
+  reference list. That pairing is legitimate only when the draft explicitly
+  contrasts preprint versus published versions. Default practice is one
+  record per work.
+
 ### Layer 2: Offline verification ledger
 
 The ledger path is `.amc/citations.json` with schema `amc.citations/v1`. Each
 record stores `id`, `doi`, `arxiv`, `url`, `title`, `first_author`, `authors`,
 `year`, `venue`, `retracted`, `published_doi`, `source`, `verified_at`,
-`aliases`, and `claims`. Lint matches governed references against this ledger
-without opening the network.
+`aliases`, and `claims`. Optional additive fields are `volume`, `pages`, and
+`work_type`. `work_type` preserves Crossref `type` such as
+`proceedings-article` or `journal-article`, or the OpenAlex `raw_type` /
+`primary_location.source.type` mapping. Older records may omit these fields
+with full backward compatibility. Lint matches governed references against
+this ledger without opening the network.
 
 `CITATION_UNVERIFIED` is a warning by default on `theory`, `spec`, and
 `manuscript` pages. `--strict` fails the run on that warning.
@@ -62,6 +76,17 @@ Ledger writes fail closed: a network failure never persists a partial ledger.
 After verification, format a record with
 `amc.py cite-format --id DOI --lang zh|en --format md|text`. Export LaTeX with
 `amc.py export-bib`.
+
+`export-bib` preserves full `volume` and `pages` metadata and never strips
+bibliographic fields for a single venue style. It conservatively emits
+`@inproceedings` with `booktitle` when `work_type == "proceedings-article"`,
+when the Markdown reference uses `in *Proc.*`, or when the venue matches a
+known STEM conference token. It emits `@article` with `journal` for
+`journal-article` records and journals, and it avoids guessing on ambiguous
+entries. It never silently substitutes `published_doi` for an arXiv citation
+on export, preserving the rule to cite the version actually verified for
+entailment; authors resolve `CITATION_PUBLISHED_DOI_AVAILABLE` explicitly.
+It never silently drops duplicate DOI or arXiv entries on export.
 
 A resolver hit proves that an identifier exists. Continue to Layer 4 before
 attributing a method, a number, or a limitation.

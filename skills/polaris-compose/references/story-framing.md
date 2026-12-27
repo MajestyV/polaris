@@ -87,6 +87,12 @@ Stress-test every candidate story before drafting or reorganizing a manuscript:
 12. **Time-layer test**: does strength come from a durable foundational problem,
     decisive evidence, modern framing craft, or their combination?
 
+In story mode, the ordered figure sequence is part of the evidence ladder. A
+reader who scans only that sequence and the captions should follow the
+six-beat resolved tension without leaping ahead of the evidence or inflating
+verb strength. Scan-first figure and caption readability lives in
+[authoring-figures.md](./authoring-figures.md).
+
 ## Domain Calibration Packs (General STEM Boundary)
 
 Story grammar is universal across STEM; **domain calibration** adjusts

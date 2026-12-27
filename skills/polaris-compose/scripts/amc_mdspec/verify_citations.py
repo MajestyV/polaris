@@ -295,7 +295,38 @@ def fetch_crossref_doi(
         "retracted": _crossref_retracted(message),
         "url": f"https://doi.org/{normalized}",
         "source": "crossref",
+        "work_type": str(message.get("type") or "").strip().lower() or None,
     }
+
+
+_KNOWN_RAW_WORK_TYPES = frozenset(
+    {
+        "proceedings-article",
+        "journal-article",
+        "posted-content",
+        "book-chapter",
+        "monograph",
+        "reference-entry",
+        "dissertation",
+    }
+)
+
+
+def _openalex_work_type(payload: dict[str, Any], source: dict[str, Any]) -> str | None:
+    """Map OpenAlex metadata to a Crossref-like work type without using work-level `type`."""
+    raw_type = str(payload.get("raw_type") or "").strip().lower()
+    if raw_type and (
+        raw_type in _KNOWN_RAW_WORK_TYPES
+        or "proceedings" in raw_type
+        or "journal" in raw_type
+    ):
+        return raw_type
+    source_type = str(source.get("type") or "").strip().lower()
+    if source_type == "conference":
+        return "proceedings-article"
+    if source_type == "journal":
+        return "journal-article"
+    return None
 
 
 def fetch_openalex_doi(
@@ -348,6 +379,7 @@ def fetch_openalex_doi(
         "retracted": bool(payload.get("is_retracted", False)),
         "url": f"https://doi.org/{normalized}",
         "source": "openalex",
+        "work_type": _openalex_work_type(payload, source),
     }
 
 
@@ -464,7 +496,7 @@ def _ledger_record_from_meta(
     doi = meta.get("doi") or parsed.doi
     arxiv = meta.get("arxiv") or parsed.arxiv
     url = str(meta.get("url") or parsed.url)
-    return {
+    record = {
         "id": _record_id(doi=doi if isinstance(doi, str) else None, arxiv=arxiv if isinstance(arxiv, str) else None, url=url),
         "doi": doi,
         "arxiv": arxiv,
@@ -483,6 +515,10 @@ def _ledger_record_from_meta(
         "aliases": [],
         "claims": [],
     }
+    work_type = meta.get("work_type")
+    if isinstance(work_type, str) and work_type.strip():
+        record["work_type"] = work_type.strip().lower()
+    return record
 
 
 def _compare_parsed_to_meta(parsed: ParsedRef, meta: dict[str, Any]) -> list[str]:
@@ -648,6 +684,8 @@ def verify_document_citations(
                             meta["first_author"] = openalex["first_author"]
                         if meta.get("year") is None and openalex.get("year") is not None:
                             meta["year"] = openalex["year"]
+                        if not meta.get("work_type") and openalex.get("work_type"):
+                            meta["work_type"] = openalex["work_type"]
                         meta["openalex"] = {
                             "retracted": openalex.get("retracted"),
                             "title": openalex.get("title"),
@@ -749,6 +787,35 @@ def verify_document_citations(
     }
 
 
+_MD_PROC_RE = re.compile(r"\bin\s+\*?Proc(?:\.(?=\s|\*|$)|\b)|\bProceedings\b", re.IGNORECASE)
+_MD_PROC_VENUE_RE = re.compile(r"\bin\s+\*([^*]+)\*", re.IGNORECASE)
+_JOURNAL_EXCLUSION_RE = re.compile(
+    r"\b(?:Trans\.|J\.|Rev\.|Lett\.|Nat\.|Appl\.\s*Phys\.)(?=\s|$)"
+    r"|\b(?:Transactions|Journal|JSSC|TCAD|JMLR|TMLR|PNAS|Science\s+Advances|Nature\s+[A-Z])\b"
+    r"|^(?:Nature|Science)$",
+    re.IGNORECASE,
+)
+_CONFERENCE_TOKEN_ICASE_RE = re.compile(
+    r"\b(?:IEDM|ISSCC|ICCAD|ISCA|HPCA|ASPLOS|NeurIPS|NIPS|ICML|ICLR|CVPR|ICCV|ECCV|EMNLP|NAACL|AAAI|IJCAI|SIGGRAPH|SIGCOMM|SOSP|OSDI|ICRA|IROS)\b",
+    re.IGNORECASE,
+)
+_CONFERENCE_TOKEN_EXACT_RE = re.compile(r"\b(?:VLSI|DAC|DATE|MICRO|ACL|RSS)\b")
+_CONFERENCE_WORD_RE = re.compile(r"\b(?:Conference|Symposium|Workshop|Congress)\b", re.IGNORECASE)
+_VENUE_PROC_PREFIX_RE = re.compile(r"^(?:Proc\.(?=\s|$)|Proc\b|Proceedings\b)", re.IGNORECASE)
+
+
+def _is_conference_venue(venue: str, link_text: str = "") -> bool:
+    if _MD_PROC_RE.search(link_text) or _MD_PROC_RE.search(venue):
+        return True
+    if _JOURNAL_EXCLUSION_RE.search(venue):
+        return False
+    return bool(
+        _CONFERENCE_TOKEN_ICASE_RE.search(venue)
+        or _CONFERENCE_TOKEN_EXACT_RE.search(venue)
+        or _CONFERENCE_WORD_RE.search(venue)
+    )
+
+
 def _second_author_surname(authors: list[str]) -> str:
     if len(authors) < 2:
         return ""
@@ -807,7 +874,19 @@ def format_citation_from_record(
     else:
         author_text = first_author
 
-    if output_format == "md":
+    work_type = str(record.get("work_type") or "").strip().lower()
+    is_proceedings = bool(venue) and not (arxiv and not doi) and (
+        work_type == "proceedings-article" or (not work_type and _is_conference_venue(venue, ""))
+    )
+    if is_proceedings:
+        proc_venue = venue if _VENUE_PROC_PREFIX_RE.search(venue) else f"Proc. {venue}"
+        if output_format == "md":
+            venue_head = " ".join(
+                bit for bit in (f"in *{proc_venue}*", f"**{volume}**" if volume else "") if bit
+            )
+        else:
+            venue_head = " ".join(bit for bit in (f"in {proc_venue}", volume) if bit)
+    elif output_format == "md":
         venue_head = " ".join(
             bit for bit in (f"*{venue}*" if venue else "", f"**{volume}**" if volume else "") if bit
         )
@@ -884,6 +963,8 @@ def export_bibtex(doc_path: Path, *, ledger: dict[str, Any] | None = None) -> st
     lexed = lex_markdown(path.read_text(encoding="utf-8"))
     parsed_refs = parse_reference_entries(lexed)
     blocks: list[str] = []
+    seen_dois: dict[str, int] = {}
+    seen_arxivs: dict[str, int] = {}
     for parsed in parsed_refs:
         record = match_ledger_record(
             doi=parsed.doi, arxiv=parsed.arxiv, url=parsed.url, ledger=ledger
@@ -900,13 +981,57 @@ def export_bibtex(doc_path: Path, *, ledger: dict[str, Any] | None = None) -> st
             author_field = " and ".join(str(item) for item in authors)
         else:
             author_field = first_author
-        venue = str(record.get("venue") or "")
+        venue = str(record.get("venue") or "").strip()
         doi = str(record.get("doi") or parsed.doi or "")
         arxiv = str(record.get("arxiv") or parsed.arxiv or "")
         url = str(record.get("url") or parsed.url)
-        entry_type = "article" if doi and not arxiv else "misc"
-        if doi and venue:
+        work_type = str(record.get("work_type") or "").strip().lower()
+        md_proc = bool(_MD_PROC_RE.search(parsed.link_text))
+        if not venue and md_proc:
+            m_proc = _MD_PROC_VENUE_RE.search(parsed.link_text)
+            if m_proc:
+                venue = m_proc.group(1).strip()
+        comments: list[str] = []
+        norm_doi = normalize_doi(doi) if doi else None
+        norm_arxiv = normalize_arxiv_id(arxiv) if arxiv else None
+        if norm_doi and norm_doi in seen_dois:
+            comments.append(
+                f"% WARNING: duplicate DOI {norm_doi} (first seen at ref-{seen_dois[norm_doi]}); "
+                "resolve DUPLICATE_REF_IDENTIFIER in source"
+            )
+        elif norm_arxiv and norm_arxiv in seen_arxivs:
+            comments.append(
+                f"% WARNING: duplicate arXiv {norm_arxiv} (first seen at ref-{seen_arxivs[norm_arxiv]}); "
+                "resolve DUPLICATE_REF_IDENTIFIER in source"
+            )
+        if norm_doi and norm_doi not in seen_dois:
+            seen_dois[norm_doi] = parsed.num
+        if norm_arxiv and norm_arxiv not in seen_arxivs:
+            seen_arxivs[norm_arxiv] = parsed.num
+        if parsed.arxiv and record.get("published_doi"):
+            comments.append(
+                f"% NOTE: ledger reports published_doi {record['published_doi']} for "
+                f"arXiv:{parsed.arxiv}; exported as cited"
+            )
+        if parsed.arxiv and not parsed.doi:
+            entry_type = "misc"
+        elif work_type == "proceedings-article":
+            entry_type = "inproceedings"
+        elif work_type == "journal-article":
+            if md_proc:
+                entry_type = "inproceedings"
+                comments.append(
+                    "% WARNING: ledger work_type=journal-article conflicts with Markdown "
+                    "proceedings cue; kept @inproceedings"
+                )
+            else:
+                entry_type = "article"
+        elif md_proc or _is_conference_venue(venue, parsed.link_text):
+            entry_type = "inproceedings"
+        elif doi and not arxiv:
             entry_type = "article"
+        else:
+            entry_type = "misc"
         key = _citekey(first_author, year_int, parsed.num)
         fields = [
             f"  author = {{{_bibtex_escape(author_field)}}}",
@@ -915,7 +1040,8 @@ def export_bibtex(doc_path: Path, *, ledger: dict[str, Any] | None = None) -> st
         if year_int is not None:
             fields.append(f"  year = {{{year_int}}}")
         if venue:
-            fields.append(f"  journal = {{{_bibtex_escape(venue)}}}")
+            venue_key = "booktitle" if entry_type == "inproceedings" else "journal"
+            fields.append(f"  {venue_key} = {{{_bibtex_escape(venue)}}}")
         if record.get("volume"):
             fields.append(f"  volume = {{{_bibtex_escape(str(record['volume']))}}}")
         if record.get("pages"):
@@ -928,5 +1054,7 @@ def export_bibtex(doc_path: Path, *, ledger: dict[str, Any] | None = None) -> st
         if url:
             fields.append(f"  url = {{{_bibtex_escape(url)}}}")
         block = f"@{entry_type}{{{key},\n" + ",\n".join(fields) + "\n}\n"
+        if comments:
+            block = "\n".join(comments) + "\n" + block
         blocks.append(block)
     return "\n".join(blocks)

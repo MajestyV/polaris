@@ -102,9 +102,15 @@ Optional hardware, EDA, and provenance fields:
   emits `CONTRACT_MISSING_SIGNAL`.
 - `ports[]`: `{name, unit, code}`. A missing bound identifier emits
   `CONTRACT_MISSING_PORT`.
-- `artifacts[]`: file or directory paths for netlists, constraints, PDK
-  metadata, synthesis or STA reports, and logs. A missing path emits
-  `CONTRACT_MISSING_ARTIFACT`.
+- `artifacts[]`: either string paths, standard for `spec`-tier netlists,
+  constraints, PDK metadata, STA reports, and logs, or optional provenance
+  objects `{"path": "...", "id": "...", "kind": "...", "source": "...", "claim": "..."}`
+  used on `manuscript` pages to trace figures or tables back to generating
+  scripts or logs. Extra keys remain optional, so `spec`-tier entries never
+  require figure metadata. A missing `path` emits
+  `CONTRACT_MISSING_ARTIFACT`. A declared `source` that escapes the
+  repository root or does not resolve emits
+  `CONTRACT_MISSING_ARTIFACT_SOURCE`.
 - `results[]`: `{id, metric, unit, path}` on `manuscript` or `spec` pages. A
   missing path emits `CONTRACT_MISSING_RESULT`.
 
@@ -187,8 +193,9 @@ signal width, or callable name:
 1. Run `amc.py lint docs --strict`.
 2. Inspect `CONTRACT_MISSING_MODULE`, `CONTRACT_MISSING_CALLABLE`,
    `CONTRACT_SYMBOL_DRIFT`, `CONTRACT_MISSING_SIGNAL`, `CONTRACT_MISSING_PORT`,
-   `CONTRACT_MISSING_ARTIFACT`, `CONTRACT_MISSING_RESULT`,
-   `CONTRACT_MISSING_TEST`, and `CONTRACT_TENSOR_UNMENTIONED`.
+   `CONTRACT_MISSING_ARTIFACT`, `CONTRACT_MISSING_ARTIFACT_SOURCE`,
+   `CONTRACT_MISSING_RESULT`, `CONTRACT_MISSING_TEST`, and
+   `CONTRACT_TENSOR_UNMENTIONED`.
 3. Compare `symbols[]` values and units with the source constants.
 4. Compare `signs[]` with the theory handoff and with the implemented update.
 5. Re-run the `acceptance[]` tests named on the spec page.

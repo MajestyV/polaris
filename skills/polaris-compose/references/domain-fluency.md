@@ -161,6 +161,30 @@ Canonical venues: *NeurIPS*, *ICML*, *ICLR*, *ACL*, *AAAI*,
 Review red flags: leaked evaluation items, unmatched scaffolds, or an
 alignment claim inferred only from a capability score.
 
+## Venue Figure and Table Presentation Cues
+
+POLARIS Markdown drafts remain venue-neutral. Apply venue-specific font,
+column-width, and caption-position rules at publication handoff. The table
+below records cross-STEM variance. No single venue is a global default.
+Authoring craft for figures and tables lives in
+[authoring-figures.md](./authoring-figures.md).
+
+| Venue family | Table caption | Figure caption | Typography and layout cues |
+| --- | --- | --- | --- |
+| Nature family (*Nature*, *Nat. Comput. Sci.*, *Nat. Mach. Intell.*, *Nat. Mater.*, *Nat. Electron.*) | Title above the table | Caption below the figure | Sans-serif figure type with embedded editable vector fonts; panel letters bold lowercase (`a`, `b`, `c`) per venue style |
+| IEEE (*IEDM*, *ISSCC*, *IEEE TED*, *IEEE EDL*, *IEEE JSSC*, *IEEE TCAD*) | `TABLE` title above the table | `Fig.` caption below the figure | Times, Helvetica, or Arial commonly accepted in figures; compact double-column width; clear units and PVT corners |
+| APS / AIP / ACS / SIAM (*PRL*, *PRX*, *PRB*, *JCP*, *JCTC*, *APL*, *JAP*) | Caption above the table | Caption below the figure | Text-dense mathematical or theory papers need no figure on every page; match figure math symbols to body equations |
+| ML / CV conferences (*NeurIPS*, *ICML*, *ICLR*, *CVPR*, *ICCV*, *ACL*) | Follow the annual author kit | Follow the annual author kit | NeurIPS and ICML typically place table titles above; CVPR and ICCV templates often place captions below both figures and tables |
+
+- Confirm caption placement against the current author kit. Never assume that
+  table captions sit below tables at every venue.
+- Keep figure math, units, and axis symbols identical to the body equations
+  and to the Results-as-Validation locators.
+- Where visual generation or perception is claimed, preserve qualitative
+  examples and honest failure cases beside aggregate metrics.
+- At handoff, match column width, embedded fonts, and panel-letter style to
+  the target venue. Leave the Markdown draft unchanged until that step.
+
 ## General STEM Extension Pattern
 
 Apply the same six lenses to chemistry, materials science, applied

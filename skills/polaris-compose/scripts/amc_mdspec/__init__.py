@@ -188,7 +188,7 @@ def audit_file(
         findings.extend(check_invariants(lexed, rel_path=rel_path, config=cfg))
 
     if advisory:
-        findings.extend(check_writing(lexed, rel_path=rel_path))
+        findings.extend(check_writing(lexed, rel_path=rel_path, tier=tier, contract_obj=contract_obj))
 
     secret_values = collect_secret_values(lexed)
     if secret_values:

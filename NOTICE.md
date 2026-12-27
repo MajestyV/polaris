@@ -29,6 +29,18 @@ repository are original MIT-licensed rewrites and additions.
   AI-assisted failure modes—were addressed independently. Zero text, tables,
   scripts, schemas, or checklists from that CC-BY-NC work are included in this
   repository.
+- **`figure-guide`** (CC-BY 4.0, Zhuang Liu Lab @ Princeton University,
+  conceptual inspiration only): High-level figure, diagram, plot, and table
+  presentation problems were addressed independently as original MIT prose.
+  Zero text, checklists, tables, LaTeX macros, scripts, or example assets from
+  that guide are copied into this MIT repository.
+- **`writing-guide`** (CC-BY 4.0, Zhuang Liu Lab @ Princeton University,
+  conceptual inspiration only): High-level manuscript structure, appendix
+  governance, uncited-consensus and duplicate-reference hygiene, LLM-disclosure
+  checks, and venue-handoff problems were addressed independently as original
+  MIT prose. Zero text, checklists, tables, LaTeX macros, scripts, or example
+  assets from that guide (or its cited upstream writing guides) are copied into
+  this MIT repository.
 
 ## External Optional Adapters (Not Vendored)
 

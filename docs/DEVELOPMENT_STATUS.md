@@ -2,8 +2,8 @@
 
 > **Active Repository Root:** `~/.gemini/config/plugins/polaris` (GitHub target: `https://github.com/MajestyV/POLARIS`)  
 > **Legacy Predecessor (Frozen v2.x):** `MajestyV/academic-markdown-composer` (synced to cloud as read-only legacy fallback)  
-> **Last Updated:** 2026-12-24  
-> **Current Status:** `v3.0.0` pushed to `origin/main` (`c8dd9d6`); **v3.1/v3.2 adapters & falsifier harness + visual identity suite (`assets/`, 119.7 KB) + public STEM demo (`examples/fused-ring-organic-semiconductors/`) integrated & verified locally (`117/117 OK`)**
+> **Last Updated:** 2026-12-26  
+> **Current Status:** `v3.0.0` pushed to `origin/main` (`c8dd9d6`); **v3.1/v3.2 adapters & falsifier harness + visual identity suite + public STEM demo + v3.3 Track C figure/writing/provenance/citation upgrades integrated & verified locally (`145/145 OK`)**
 
 This document is the single source of truth for development progress across
 sessions. When starting a new session directly inside the `POLARIS` workspace,
@@ -128,6 +128,24 @@ audit):
     a fresh blind 20-sentence STEM holdout set achieved **`20/20` (`100%`)**
     exact agreement across verb level, orthogonal qualifiers, and verdict.
 
+### Milestone E — v3.3 Track C Visual Craft, Citation/Export Hardening & Pre-Registered Advisory Suite
+
+Delivered via `/gemini-grok-collab` Mode B (2-round blind debate → `CONVERGED`) + Mode A (4 compact batches + Gemini independent diff review + high-effort Grok reverse adversarial code review → `CONVERGED`, all Medium & selected Low findings resolved):
+
+- **P0 — Clean-Room CC-BY 4.0 Provenance (`NOTICE.md`, `absorption-map.md`)**:
+  - Recorded conceptual-inspiration-only provenance for Princeton Zhuang Liu Lab's `figure-guide` and `writing-guide` (CC-BY 4.0) with explicit exclusion list and automated license-contamination grep falsifier (`0` hits).
+- **P1 / P1b / P4 — Original MIT Visual & Manuscript Craft (`authoring-figures.md`, `SKILL.md`, `domain-fluency.md`, `manuscript.md`, `story-framing.md`, `review.md`, `agents/polaris-audit.md`, `authoring-citations.md`, `code-tracking-spec.md`)**:
+  - Added on-demand cross-STEM [authoring-figures.md](../skills/polaris-compose/references/authoring-figures.md) covering scan-first calibrated captions, Layer-1 prohibition on generative text-to-image stand-ins for scientific data, anti-"AI-slop" diagram discipline, code-first provenance and optional multi-layout preview, vector-first plotting and accessible multi-channel encoding, and uncertainty-aware minimal-ink tables.
+  - Added cross-STEM venue figure/table cues (Nature, IEEE, APS/AIP/ACS/SIAM, ML/CV) in `domain-fluency.md` keeping Markdown drafts venue-neutral until handoff.
+  - Hardened `manuscript.md` with Introduction scope boundary, Conclusion-beyond-Abstract, Appendix governance/synchronization, minimal-diff revision default, LLM-disclosure check, and publication-handoff notes; added visual/generative-data/limitations audit gates in `review.md` and `agents/polaris-audit.md`.
+- **P2 / P2b — Deterministic Citation Hygiene, Artifact Provenance & `export-bib` Repair (`citations.py`, `contract.py`, `verify_citations.py`, `__init__.py`)**:
+  - Added offline `DUPLICATE_REF_IDENTIFIER` (error) for duplicate normalized DOIs/arXiv IDs and Layer-2 `DUPLICATE_WORK` (warning) for arXiv + matching `published_doi` pairings.
+  - Extended optional `artifacts[]` provenance objects (`{path, id?, kind?, source?, claim?}`) with `CONTRACT_MISSING_ARTIFACT_SOURCE` and `manuscript`-tier `kind` validation (`plot|diagram|photo|table`), leaving `spec`-tier paths unaffected without forking a top-level `figures[]` key.
+  - Added additive optional `work_type` capture under `amc.citations/v1` (Crossref `message.type`; OpenAlex `raw_type` → `primary_location.source.type`, never work-level `type`), repaired conservative `@inproceedings`/`booktitle` `export-bib` and `cite-format` proceedings formatting preserving full `volume`/`pages`, without silent `published_doi` substitution or silent duplicate drops.
+- **P3 — Pre-Registered `--advisory` Suite (`writing.py`, `tests/test_polaris_v33.py`)**:
+  - Added 6 opt-in `--advisory` (`severity="warning"`, silent by default) checks: `WRITING_EMPTY_IMAGE_ALT`, `WRITING_CONSENSUS_WITHOUT_CITE` (with parenthesis- and `et al.`-aware sentence splitting), anchored-only `WRITING_FIGURE_REF_MISMATCH`, narrow multiline-comment-safe `WRITING_UNRESOLVED_TODO`, tight `WRITING_TABLE_PRECISION_DRIFT`, and `WRITING_APPENDIX_REF_UNRESOLVED`.
+  - Verified against the pre-registered ≥12-document mixed STEM Corpus A (`0.0%` FP per rule, `<5%` gate passed), Corpus B (`100%` recall), POLARIS self-docs (`0` hits), fused-ring demo (`0` hits), and the real-world Latent Atomic Dynamics report (`0` hits).
+
 ---
 
 ## 2. Current Verification Baseline
@@ -143,11 +161,11 @@ python3 skills/polaris-compose/scripts/polaris.py lint examples/fused-ring-organ
 
 | Check | Verified Result |
 | --- | --- |
-| Unit test suite (`test_polaris_core.py` + `test_polaris_v3.py` + `test_polaris_v31_v32.py`) | `117 / 117 OK` (0 skips; includes all 3 Grok audit rounds & wheel checks) |
+| Unit test suite (`test_polaris_core.py` + `test_polaris_v3.py` + `test_polaris_v31_v32.py` + `test_polaris_v33.py`) | `145 / 145 OK` (0 skips; includes v3.3 reverse audit & pre-registered `<5%` FP falsifier) |
 | Sibling `/gemini-grok-collab` bridge tests (`tests/test_bridge.py`) | `13 / 13 OK` (`-r` + `--add-dir` regression verified) |
 | Real PEP 517 wheel + non-editable install outside clone | Verified (`adapters.py`, `benchmark_v32.py`, `adapter status`, `eval-rag --help`, host layouts) |
 | Standalone copied `polaris-compose/` and `polaris-ideate/` full-tree strict lint | `PASS` (0 errors, 0 warnings; zero escaping `../../` links) |
-| Governed repository Markdown self-lint (`--tier index --strict --skip-invariants`) | `PASS` (`27 file(s), 0 error(s), 0 warning(s)`) |
+| Governed repository Markdown self-lint (`--tier index --strict --skip-invariants`) | `PASS` (`28 file(s), 0 error(s), 0 warning(s)`) |
 | Public STEM demo strict gates (`examples/fused-ring-organic-semiconductors/`) | `PASS` (`3 file(s), 0 error(s), 0 warning(s)`; 9/9 live DOIs, OTDV L2 `falsify-pass`) |
 | Research profile offline gate (`doctor --profile research --strict`) | `ok: True` with zero external adapters installed |
 | Case 4 dual-model blind claim-strength audit (`review.md`) | Holdout `20 / 20` (`100%` exact verb + qualifier + verdict agreement) |

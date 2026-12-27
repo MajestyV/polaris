@@ -5,7 +5,9 @@ Markdown across all STEM fields. Review inspects claims, evidence, and
 provenance. Review does not silently rewrite a claim, a sign, or a reported
 number. Domain conventions live in [domain-fluency.md](./domain-fluency.md).
 Story architecture lives in [story-framing.md](./story-framing.md). Drafting
-guidance lives in [manuscript.md](./manuscript.md). Citation rules live in
+guidance lives in [manuscript.md](./manuscript.md). Visual, diagram, plot,
+table, and vector-export craft lives in
+[authoring-figures.md](./authoring-figures.md). Citation rules live in
 [authoring-citations.md](./authoring-citations.md). Theory authority lives in
 [derivation-spine.md](./derivation-spine.md). Executable authority lives in
 [code-tracking-spec.md](./code-tracking-spec.md). Rendering rules live in
@@ -55,6 +57,26 @@ Score the draft on five dimensions. Write one action row per dimension.
 Replace the example findings with locators from the draft under review. An
 action of `pass` still requires a locator. An action of `new experiment` names
 the missing comparison, ablation, or stress test.
+
+## Visual Integrity, Qualitative Evidence, and Limitations Audit
+
+Apply these four visual and closing-scope checks alongside the five-dimension
+table. Record a finding only against a locator.
+
+1. **Figure–Caption–Body Alignment**: pixels or cells, caption, and body text
+   match on data, units, split or corner, and uncertainty. Caption verb
+   strength does not exceed the Results-as-Validation `Allowed Interpretation`.
+   Table bolding respects reported uncertainty.
+2. **Qualitative / Raw Visual Evidence**: claims that depend on visual,
+   structural, waveform, or sample appearance include direct qualitative
+   examples and honest failure cases alongside summary tables.
+3. **Generative-Figure Evidence Firewall (Layer 1)**: the draft contains zero
+   undisclosed text-to-image or diffusion stand-ins for experimental
+   measurements, micrographs, waveforms, or simulation plots.
+4. **Limitations, Failure Boundaries, and Appendix Sync**: explicit
+   limitations and failure regimes appear in the closing discussion, and every
+   main-text appendix pointer or number remains synchronized with the
+   appendix.
 
 ## Unified Claim-Strength Conservation (5 Verb Levels x 3 Orthogonal Qualifiers)
 
@@ -161,4 +183,7 @@ Audit the draft explicitly against these seven failure modes before delivery:
 
 Before approving changes to physical signs, unit conversions, tensor layouts,
 signal widths, PVT corners, or numerical tolerances in governed `theory` or
-`spec` documents, offer an optional `/gemini-grok-collab` cross-audit.
+`spec` documents, offer an optional `/gemini-grok-collab` cross-audit. For
+final manuscript sign-off, pairing read-only `polaris-audit` with a
+fresh-session multi-model audit via `/gemini-grok-collab` catches blind spots
+missed in a single pass.

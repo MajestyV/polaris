@@ -496,6 +496,9 @@ def _artifact_path(entry: Any) -> str | None:
     return None
 
 
+_MANUSCRIPT_ARTIFACT_KINDS = frozenset({"plot", "diagram", "photo", "table"})
+
+
 def _validate_artifacts(
     obj: dict[str, Any],
     *,
@@ -503,6 +506,7 @@ def _validate_artifacts(
     line_no: int,
     resolved_root: Path,
     findings: list[Finding],
+    tier: str | None = None,
 ) -> None:
     artifacts = obj.get("artifacts")
     if artifacts is None:
@@ -542,6 +546,62 @@ def _validate_artifacts(
                     message=f"Artifact path `{path_str}` does not resolve to an existing path inside repository root.",
                 )
             )
+        if not isinstance(entry, dict):
+            continue
+        if "source" in entry and entry["source"] is not None:
+            if not isinstance(entry["source"], str) or not entry["source"].strip():
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=f"`artifacts[{idx}].source` must be a non-empty path string.",
+                    )
+                )
+            else:
+                source_str = entry["source"].strip()
+                source_target = _resolve_inside_root(resolved_root, source_str)
+                if source_target is None or not source_target.exists():
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="CONTRACT_MISSING_ARTIFACT_SOURCE",
+                            message=(
+                                f"Artifact source path `{source_str}` for `{path_str}` does not "
+                                "resolve to an existing path inside repository root."
+                            ),
+                        )
+                    )
+        for key in ("id", "kind", "claim"):
+            if key not in entry or entry[key] is None:
+                continue
+            val = entry[key]
+            if not isinstance(val, str) or not val.strip():
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=f"`artifacts[{idx}].{key}` must be a non-empty string.",
+                    )
+                )
+            elif key == "kind" and tier == "manuscript" and val.strip() not in _MANUSCRIPT_ARTIFACT_KINDS:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=(
+                            f"`artifacts[{idx}].kind` on `manuscript` tier must be one of "
+                            f"{sorted(_MANUSCRIPT_ARTIFACT_KINDS)}; got {val!r}."
+                        ),
+                    )
+                )
 
 
 def _validate_results(
@@ -612,7 +672,14 @@ def _validate_manuscript_fields(
 ) -> None:
     resolved_root = repo_root.resolve()
     _validate_results(obj, rel_path=rel_path, line_no=line_no, resolved_root=resolved_root, findings=findings)
-    _validate_artifacts(obj, rel_path=rel_path, line_no=line_no, resolved_root=resolved_root, findings=findings)
+    _validate_artifacts(
+        obj,
+        rel_path=rel_path,
+        line_no=line_no,
+        resolved_root=resolved_root,
+        findings=findings,
+        tier="manuscript",
+    )
 
 
 def _validate_spec_fields(
@@ -1110,7 +1177,14 @@ def _validate_spec_fields(
                         )
                     )
 
-    _validate_artifacts(obj, rel_path=rel_path, line_no=line_no, resolved_root=resolved_root, findings=findings)
+    _validate_artifacts(
+        obj,
+        rel_path=rel_path,
+        line_no=line_no,
+        resolved_root=resolved_root,
+        findings=findings,
+        tier="manuscript",
+    )
     _validate_results(obj, rel_path=rel_path, line_no=line_no, resolved_root=resolved_root, findings=findings)
 
 

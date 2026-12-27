@@ -10,7 +10,7 @@ all skill prose remains domain-neutral. Repository attribution prose lives in
 scripts. Absorbed sources contributed design problems and methodological
 patterns, never copied tables, checklists, or external runtime binaries.
 
-## Source-to-Destination Matrix (v2 Core + v3.0 Expansion)
+## Source-to-Destination Matrix (v2 Core + v3.0–v3.3 Expansion)
 
 | Source | License & Boundary | Absorbed / Generalized | Excluded (Anti-Bloat / License / Compliance) | Destination in POLARIS |
 | --- | --- | --- | --- | --- |
@@ -26,6 +26,29 @@ patterns, never copied tables, checklists, or external runtime binaries.
 | `paper-qa` (PaperQA2) | Apache-2.0 (FutureHouse) | Locator-anchored scored excerpt candidate pool; two-step claim-conditioned contradiction testing (`contracrow`) | Direct citation writing to `## References`, LiteLLM/vector-DB bundling | Optional external adapter feeding `.amc/research/evidence.json` |
 | `graphify` | Apache-2.0 (historical portions MIT) | `EXTRACTED` vs `INFERRED` vs `AMBIGUOUS` edge provenance; cross-community surprise seeding; 0-LLM tree-sitter AST code-impact concept | Vendored tree-sitter runtime; raw PDF parsing via `pypdf`; VHDL/SPICE/Tcl replacement | Optional dual-purpose adapter (`--code-only` for Track B acceleration; opt-in curated Markdown note graph) |
 | `LightRAG` | MIT (HKUDS); default `HOST=0.0.0.0` unauthenticated | Pre-registered >=200-paper corpus falsifier gate; localhost + API key + shared MinerU parser boundary | Excluded from v3.0–v3.1 core; never bundled as always-on server | External user-managed service only (deferred to v3.2+ falsifier) |
+| `figure-guide` | CC-BY 4.0, Zhuang Liu Lab @ Princeton University, conceptual inspiration only | Scan-first figure and table clarity; calibrated self-contained captions; qualitative/raw STEM evidence; Layer-1 prohibition on generative stand-ins for data; anti-web-card single-concept diagram craft; code-first provenance and optional multi-layout preview; vector-first plotting and accessible multi-channel encoding; minimal-ink uncertainty-aware tables; venue-aware caption placement | Verbatim rules and checklists; `examples/` images, HTML/SVG, TeX, and Python scripts; third-party venue style files and LaTeX table macros; hardcoded lab hex/typeface defaults; universal table-captions-below rule; runtime plotting dependencies | [authoring-figures.md](./authoring-figures.md), [manuscript.md](./manuscript.md), [story-framing.md](./story-framing.md), [domain-fluency.md](./domain-fluency.md), [review.md](./review.md), [`contract.py`](../scripts/amc_mdspec/contract.py), [`writing.py`](../scripts/amc_mdspec/writing.py) |
+| `writing-guide` | CC-BY 4.0, Zhuang Liu Lab @ Princeton University (with second-hop upstream writing acknowledgements), conceptual inspiration only | Introduction scope boundary; Conclusion-beyond-Abstract discipline; Appendix equal-standard and main-to-appendix sync governance; duplicate bibliographic identifier detection; conservative conference `@inproceedings` BibTeX typing; uncited-consensus, narrow `TODO`/`FIXME`, and tight table-precision advisories; venue LLM-disclosure check; minimal-diff revision discipline and publication-handoff notes | Verbatim checklists and prose; bibliography metadata stripping (dropping volume/pages or non-deterministic scraper workflows); reference-count quotas; universal related-work-at-end and no-subsubsection rules; global exact page-limit filling; cloud-editor sync workflows; social-media dissemination kits; naive STEM-unsafe word bans | [manuscript.md](./manuscript.md), [authoring-citations.md](./authoring-citations.md), [review.md](./review.md), [`citations.py`](../scripts/amc_mdspec/citations.py), [`verify_citations.py`](../scripts/amc_mdspec/verify_citations.py), [`writing.py`](../scripts/amc_mdspec/writing.py) |
+
+## Original MIT Additions in POLARIS v3.3
+
+- Original MIT cross-STEM figure, diagram, plot, and table authoring manual in
+  [authoring-figures.md](./authoring-figures.md), including scan-first captions,
+  Layer-1 generative-image red lines, anti-web-card diagram craft, vector-first
+  handoff heuristics, and uncertainty-aware table highlighting.
+- Optional manuscript `artifacts[]` provenance objects (`{path, id?, kind?, source?, claim?}`)
+  that bind a rendered figure or table to a version-controlled source path
+  (`CONTRACT_MISSING_ARTIFACT_SOURCE`), without adding a top-level `figures[]`
+  key and without changing `spec`-tier netlist or STA artifact paths.
+- Deterministic bibliography hygiene (`DUPLICATE_REF_IDENTIFIER`,
+  `DUPLICATE_WORK`), additive Crossref/OpenAlex `work_type` capture under
+  `amc.citations/v1`, and conservative `@inproceedings`/`booktitle` `export-bib`
+  repair preserving full `volume` and `pages`.
+- Cross-STEM venue figure and table presentation cues in
+  [domain-fluency.md](./domain-fluency.md), Track C structural/appendix/handoff
+  upgrades in [manuscript.md](./manuscript.md), and visual/generative-data audit
+  gates in [review.md](./review.md) and `agents/polaris-audit.md`.
+- Intent-router and rule-ID hops from `figures` / `tables` authoring to
+  [authoring-figures.md](./authoring-figures.md).
 
 ## Original MIT Additions in POLARIS v3.0
 

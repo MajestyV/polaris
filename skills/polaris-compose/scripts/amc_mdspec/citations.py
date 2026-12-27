@@ -793,6 +793,7 @@ def check_citations(
 
     ref_defs: list[int] = []
     parsed_refs: dict[int, dict[str, Any]] = {}
+    parsed_ref_entries: list[tuple[int, dict[str, Any]]] = []
     for line_no, raw_line in ref_lines:
         s = raw_line.strip()
         if not s or any(s.startswith(prefix) for prefix in _SKIP_REF_PREFIXES):
@@ -965,7 +966,7 @@ def check_citations(
                     )
                 )
 
-        parsed_refs[bracket_num] = {
+        parsed_entry = {
             "line_no": line_no,
             "link_text": link_text,
             "url": url,
@@ -975,6 +976,45 @@ def check_citations(
             "first_author": extract_ref_author_prefix(link_text),
             "title_guess": extract_ref_title_guess(link_text),
         }
+        parsed_refs[bracket_num] = parsed_entry
+        parsed_ref_entries.append((bracket_num, parsed_entry))
+
+    seen_doi: dict[str, int] = {}
+    seen_arxiv: dict[str, int] = {}
+    for bracket_num, entry in parsed_ref_entries:
+        line_no = int(entry["line_no"])
+        doi_norm = normalize_doi(str(entry["doi"])) if entry.get("doi") else None
+        arxiv_norm = normalize_arxiv_id(str(entry["arxiv"])) if entry.get("arxiv") else None
+        if doi_norm and doi_norm in seen_doi:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="DUPLICATE_REF_IDENTIFIER",
+                    message=(
+                        f"Reference `[{bracket_num}]` duplicates DOI `{doi_norm}` "
+                        f"already listed in reference `[{seen_doi[doi_norm]}]`."
+                    ),
+                )
+            )
+        elif arxiv_norm and arxiv_norm in seen_arxiv:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="DUPLICATE_REF_IDENTIFIER",
+                    message=(
+                        f"Reference `[{bracket_num}]` duplicates arXiv ID `{arxiv_norm}` "
+                        f"already listed in reference `[{seen_arxiv[arxiv_norm]}]`."
+                    ),
+                )
+            )
+        if doi_norm and doi_norm not in seen_doi:
+            seen_doi[doi_norm] = bracket_num
+        if arxiv_norm and arxiv_norm not in seen_arxiv:
+            seen_arxiv[arxiv_norm] = bracket_num
 
     if ref_defs:
         expected_seq = list(range(1, len(ref_defs) + 1))
@@ -1059,6 +1099,12 @@ def check_citations(
         or tier in _GOVERNED_LEDGER_TIERS
         or require_verified_citations
     )
+
+    doc_doi_to_num: dict[str, int] = {}
+    for num, parsed in parsed_ref_entries:
+        doi_value = parsed.get("doi")
+        if doi_value:
+            doc_doi_to_num.setdefault(normalize_doi(str(doi_value)), num)
 
     if run_ledger:
         now = datetime.now(timezone.utc)
@@ -1183,6 +1229,22 @@ def check_citations(
                         ),
                     )
                 )
+                pub_norm = normalize_doi(str(published_doi))
+                if pub_norm in doc_doi_to_num and doc_doi_to_num[pub_norm] != num:
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="warning",
+                            rule_id="DUPLICATE_WORK",
+                            message=(
+                                f"Reference `[{num}]` (arXiv:{parsed['arxiv']}) and reference "
+                                f"`[{doc_doi_to_num[pub_norm]}]` (doi:{pub_norm}) refer to the same "
+                                "work per ledger `published_doi`; keep one entry unless explicitly "
+                                "contrasting versions."
+                            ),
+                        )
+                    )
 
     if total_refs == 0:
         metadata_status = "none"

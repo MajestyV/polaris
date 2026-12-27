@@ -41,6 +41,15 @@ or reported numbers.
    traces to `.amc/citations.json` (existence) and a full-text locator
    (entailment), and that no `INFERRED` graph edge or advisory RAG output was
    laundered into `## References`.
+6. **Visual Integrity, Qualitative Evidence & Appendix/Limitations Gate**:
+   Verify figure–caption–body alignment (units, splits or corners,
+   uncertainty, and calibrated caption verb strength per polaris-compose
+   `authoring-figures.md`). Reject any undisclosed text-to-image or
+   generative stand-in for scientific observations, micrographs, waveforms,
+   or simulation data as a high-severity Layer-1 integrity failure. Check
+   that appearance-dependent claims include raw or qualitative samples and
+   failure cases, that explicit limitations are stated, and that main-text
+   appendix pointers and numbers match the appendix.
 
 ## Output Format
 

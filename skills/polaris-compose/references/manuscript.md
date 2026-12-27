@@ -4,12 +4,13 @@ This manual guides scientific and engineering manuscript Markdown across all
 STEM fields. Priority-domain evaluation and reporting conventions live in
 [domain-fluency.md](./domain-fluency.md). Narrative framing, resolved tension,
 source depth, and audience-contract rules live in
-[story-framing.md](./story-framing.md). A `manuscript` page states the
-claim, the method, and the evaluation gates. Rendering rules live in
-[authoring-katex.md](./authoring-katex.md). Citation rules live in
-[authoring-citations.md](./authoring-citations.md). After a draft exists, run
-the adversarial pass and unified 5 x 3 claim-strength check in
-[review.md](./review.md). Theory conventions remain in
+[story-framing.md](./story-framing.md). Visual, diagram, plot, table, and
+vector-export craft lives in [authoring-figures.md](./authoring-figures.md).
+A `manuscript` page states the claim, the method, and the evaluation gates.
+Rendering rules live in [authoring-katex.md](./authoring-katex.md). Citation
+rules live in [authoring-citations.md](./authoring-citations.md). After a
+draft exists, run the adversarial pass and unified 5 x 3 claim-strength check
+in [review.md](./review.md). Theory conventions remain in
 [derivation-spine.md](./derivation-spine.md). Executable bindings remain in
 [code-tracking-spec.md](./code-tracking-spec.md).
 
@@ -26,8 +27,13 @@ saved file inside the repository.
 
 Each `results[]` entry defines `id`, `metric`, `unit`, and `path`. The path
 must resolve to an existing file. A missing path emits
-`CONTRACT_MISSING_RESULT`. Each `artifacts[]` entry is a file or directory
-path, or a `{path}` object. A missing path emits `CONTRACT_MISSING_ARTIFACT`.
+`CONTRACT_MISSING_RESULT`. Each `artifacts[]` entry accepts either a string
+path or an optional provenance object
+`{"path": "...", "id": "...", "kind": "plot|diagram|photo|table", "source": "...", "claim": "..."}`.
+A missing `path` emits `CONTRACT_MISSING_ARTIFACT`. A declared missing
+`source` emits `CONTRACT_MISSING_ARTIFACT_SOURCE`. Extra keys remain optional,
+so `spec`-tier paths stay unaffected. Do not introduce a new top-level
+`figures[]` key.
 
 ```json
 {
@@ -37,7 +43,16 @@ path, or a `{path}` object. A missing path emits `CONTRACT_MISSING_ARTIFACT`.
   "results": [
     {"id": "main-mae", "metric": "MAE", "unit": "1", "path": "logs/table1.json"}
   ],
-  "artifacts": ["figures/fig1.svg", "logs/eval_run.txt"]
+  "artifacts": [
+    "logs/eval_run.txt",
+    {
+      "path": "figures/fig1.svg",
+      "id": "fig-1",
+      "kind": "plot",
+      "source": "scripts/plot_fig1.py",
+      "claim": "Matched-budget error falls on the held-out split."
+    }
+  ]
 }
 ```
 
@@ -84,12 +99,25 @@ The abstract is a compressed form of that forward path. Every number in the
 abstract must reappear in a table, a figure, or a logged result. Every
 boundary sentence in the abstract must reappear in Discussion.
 
+**Introduction Scope Boundary**: Keep method-level implementation details—
+dataset versions, hyperparameters, library or tool versions, and low-level
+ablation settings—out of the Introduction. If a reader needs context that has
+not yet been introduced to parse a sentence in the Introduction, move that
+detail to Methods or Experiments.
+
+**Terminology Hygiene**: Avoid coining unnecessary new jargon or acronyms
+when plain technical terms already exist; define every new domain term once
+before reuse.
+
 ## Method Section Triad
 
 Open the method section with a clean pipeline diagram or a Mermaid overview.
 Decompose later subsections directly from the pipeline modules. A subsection
 that does not correspond to a module, a data contract, or a training or
-sampling step is usually misplaced background.
+sampling step is usually misplaced background. Prefer specific, informative
+headings for method and analysis sections over generic labels, and avoid
+unnecessary single-child subsection wrappers unless a module boundary
+genuinely warrants one.
 
 ```mermaid
 flowchart LR
@@ -158,17 +186,51 @@ a stronger verb than the Allowed Interpretation cell, rewrite Discussion.
 Plan each figure around one dominant scientific question. Give the figure a
 hero panel that answers that question. Assign distinct panel roles: setup,
 mechanism, comparison, ablation, and boundary. A panel that repeats the hero
-panel in a second colormap is decoration.
+panel in a second colormap is decoration. Full visual, diagram, plot, table,
+and vector-export craft lives in
+[authoring-figures.md](./authoring-figures.md).
 
 Align pixels, caption, and body text on the same data, the same unit, and the
 same uncertainty. If the body reports a standard error over seeds, the figure
 must show that same uncertainty. If the caption names a split or a PVT
 corner, the plotted points must come from that split or corner.
 
-Write the caption as a short argument: what is plotted, under which setting,
-and what comparison the reader should make. Leave interpretation that exceeds
-the plotted evidence to Discussion, and only at the strength allowed by the
-Results-as-Validation table.
+Core figures and tables require substantive, self-contained captions so a
+scanner grasps the claim without decoding the full body text. Conserve verb
+strength and orthogonal qualifiers as specified in [review.md](./review.md).
+Reserve interpretation that exceeds the plotted evidence for Discussion, and
+only at the strength allowed by the Results-as-Validation table.
+
+Generative text-to-image stand-ins for scientific observations, micrographs,
+waveforms, or plots are forbidden. That prohibition is a Layer-1 evidence
+integrity rule.
+
+## Conclusion, Appendix Governance, and Publication Handoff
+
+**Conclusion Beyond Abstract**: The closing section (`Conclusion` or
+`Conclusion and Discussion`) must go beyond paraphrasing the abstract:
+synthesize implications, explicit limitations, failure boundaries, and
+forward scientific or engineering consequences within the validated scope.
+
+**Appendix Governance and Synchronization**: Apply the same writing, figure,
+and evidence standards to the appendix as to the main body. Give every
+appendix section or subsection framing prose, never a bare table or plot
+dump. Verify that every main-text pointer (`Appendix A`, `附录 A`) resolves
+and stays synchronized whenever main-text numbers or names change. Include a
+concise appendix contents list when an appendix spans many pages.
+
+**Minimal-Diff Revision Default**: When polishing or revising an existing
+manuscript draft, present minimal, rationale-backed edit suggestions rather
+than silently rewriting the author's voice, claims, signs, or reported
+numbers.
+
+**Publication Handoff Notes (Post-Markdown Submission)**: Before journal,
+conference, or preprint submission, after `export-bib`, check the target
+venue's LLM-use disclosure policy. Synchronize plain-text submission
+abstracts by stripping raw LaTeX or Markdown commands and verifying symbols
+and links. Strip author comments, `TODO` or `FIXME` notes, and stale files
+from public source packages. Ensure any accompanying code repository README
+states exact reproduction commands, license, links, and citation metadata.
 
 ## Assertive Scientific Voice and Advisory Diagnostics
 
@@ -177,9 +239,10 @@ a causal or generalization inference changes the claim. Keep internal
 assistant or workflow chatter out of the manuscript. The reader needs the
 scientific claim, the evidence, and the boundary.
 
-Optional writing diagnostics run with `amc.py lint <draft.md> --advisory`.
-They emit non-blocking judgment prompts. They are never word bans and never
-authorship detectors.
+Optional writing diagnostics run with `polaris lint <draft.md> --advisory`
+or the backward-compatible `amc.py lint <draft.md> --advisory`. They emit
+non-blocking judgment prompts. They are never word bans and never authorship
+detectors.
 
 `WRITING_THROAT_CLEARING` flags redundant filler openers. Treat the warning
 as a prompt to start with the claim.
@@ -193,19 +256,47 @@ rewrite the token as ordinary words. The allowlist covers common STEM,
 semiconductor, integrated-circuit, and AGI tokens such as MOSFET, CMOS, RTL,
 STA, PPA, SPICE, AGI, and RLHF.
 
+The following six prompts are opt-in `--advisory` findings. Each uses
+`severity="warning"` and stays silent unless `--advisory` is passed.
+
+`WRITING_EMPTY_IMAGE_ALT` flags embedded Markdown images (`![](...)`) with
+empty alt text.
+
+`WRITING_CONSENSUS_WITHOUT_CITE` flags uncited consensus assertions, such as
+`"widely believed"`, `"commonly assumed"`, `"普遍认为"`, or `"众所周知"`,
+that lack a `#ref-` citation in the same sentence.
+
+`WRITING_FIGURE_REF_MISMATCH` checks prose figure references only against
+explicitly anchored labels (alt text, caption line, or `artifacts[].id`). It
+never infers numbers from image order.
+
+`WRITING_UNRESOLVED_TODO` flags stray whole-word `TODO` or `FIXME` markers in
+manuscript prose, outside fenced code blocks and reference blocks.
+
+`WRITING_TABLE_PRECISION_DRIFT` flags a Markdown table column with at least
+three plain decimal numbers showing inconsistent decimal precision. The check
+skips scientific notation, `±` uncertainty cells, integers, and mixed-unit
+cells.
+
+`WRITING_APPENDIX_REF_UNRESOLVED` flags a prose pointer such as `Appendix B`
+or `附录 B` that has no matching appendix heading in the same document.
+
 A clean `--advisory` pass does not prove that the manuscript is true. It only
-asks the author to inspect voice, specificity, and acronym hygiene. Claim
-strength, citation verification, and numerical provenance remain review
-duties.
+asks the author to inspect voice, specificity, acronym hygiene, figure
+anchors, table precision, and appendix pointers. Claim strength, citation
+verification, and numerical provenance remain review duties.
 
 ## Delivery Gate
 
 Before treating a draft as ready, reverse-outline the argument, fill the
-Results-as-Validation table, and lint the page. Use `--strict` for rendering,
-citation, and hygiene findings. Use `--advisory` only as a writing prompt.
+Results-as-Validation table, check figures and appendices, and lint the page.
+Use `--strict` for rendering, citation, and hygiene findings. Use
+`--advisory` only as a writing prompt.
 
-The v2 citation workflow is: run `amc.py verify-citations --online` to write
-`.amc/citations.json`, format jumps with `amc.py cite-format`, then run
-`amc.py lint --strict`. Optional gates are `--require-claim-audit` and
-`amc.py export-bib` for LaTeX journal submission. Hand the draft to
-[review.md](./review.md) before any claim is strengthened during polishing.
+The v2 citation workflow is: run `polaris verify-citations --online` (or
+`amc.py verify-citations --online`) to write `.amc/citations.json`, format
+jumps with `polaris cite-format` / `amc.py cite-format`, then run
+`polaris lint --strict` / `amc.py lint --strict`. Optional gates are
+`--require-claim-audit` and `polaris export-bib` / `amc.py export-bib` for
+LaTeX journal submission. Hand the draft to [review.md](./review.md) before
+any claim is strengthened during polishing.
