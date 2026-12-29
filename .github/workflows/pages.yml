@@ -1,0 +1,58 @@
+name: Deploy Interactive Epistemic Constellation (GitHub Pages)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "skills/polaris-compose/scripts/polaris.py"
+      - "skills/polaris-compose/scripts/amc_mdspec/**"
+      - "examples/fused-ring-organic-semiconductors/**"
+      - "tests/test_polaris_graph.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify public STEM demo gates & generate interactive constellation
+        run: |
+          python3 -m unittest tests.test_polaris_graph
+          python3 skills/polaris-compose/scripts/polaris.py doctor --profile research --repo-root examples/fused-ring-organic-semiconductors --strict
+          python3 skills/polaris-compose/scripts/polaris.py verify-derivation examples/fused-ring-organic-semiconductors/docs/theory.md --repo-root examples/fused-ring-organic-semiconductors --exec-sidecar --strict
+          python3 skills/polaris-compose/scripts/polaris.py lint examples/fused-ring-organic-semiconductors/docs --repo-root examples/fused-ring-organic-semiconductors --strict --require-verified-citations --require-claim-audit --require-verified-derivations
+          mkdir -p _site
+          python3 skills/polaris-compose/scripts/polaris.py graph examples/fused-ring-organic-semiconductors --out _site/index.html --json-out _site/graph.json --check
+          touch _site/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

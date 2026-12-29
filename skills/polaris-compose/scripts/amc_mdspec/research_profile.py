@@ -9,6 +9,7 @@ import shutil
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 QUESTIONS_SCHEMA = "polaris.questions/v1"
 EVIDENCE_SCHEMA = "polaris.evidence/v1"
@@ -27,9 +28,171 @@ VALID_SUPPORT = frozenset(
         "strong_contradiction",
         "explicit_contradiction",
         "source_backed",
+        "provisional",
         "advisory",
     }
 )
+
+_PLACEHOLDER_LOCATOR_RE = re.compile(
+    r"^(?:-|—|–|--+|n/?a|none|null|tbd|todo|pending|unknown|placeholder|\?+)$",
+    re.IGNORECASE,
+)
+_ADVISORY_SCHEME_RE = re.compile(
+    r"(?:^|[\s;,(\[])(?:synthesis:|note-graph:|graphify:|evidence:)",
+    re.IGNORECASE,
+)
+_BARE_EVIDENCE_ID_RE = re.compile(
+    r"^\[?ev-\d+(?:\s*[+,;&]\s*ev-\d+)*\]?$",
+    re.IGNORECASE,
+)
+_ABSTRACT_FRAGMENT_RE = re.compile(
+    r"(?:#(?:(?:section|sec)\s*[:.#-]?\s*)?abstract(?:[-_]only)?\b|"
+    r"\b(?:section|sec\.?)\s*[:#-]?\s*abstract\b)",
+    re.IGNORECASE,
+)
+_ABSTRACT_STANDALONE_RE = re.compile(
+    r"^(?:abstract(?:\s+only)?|摘要|仅摘要)(?:\s*\([^)]*\))?$",
+    re.IGNORECASE,
+)
+_FULLTEXT_LOCATOR_RE = re.compile(
+    r"(?:#(?:section|sec)\s*[:.#-]\s*(?!abstract\b)[A-Za-z0-9]|"
+    r"#(?:page|pp?|fig(?:ure)?|table|tbl|eq(?:uation)?|block|appendix|supp|"
+    r"theorem|lemma|prop|method|result|discussion|intro)\b|"
+    r"\b(?:page|pp?\.|fig(?:ure)?\.?|table|tbl\.?|eq(?:uation)?\.?|block|"
+    r"appendix|supplement|theorem|lemma|§)(?:\s+|[:#.-]\s*)[A-Za-z0-9]|"
+    r"\b(?:section(?:\s+|[:#-]\s*)|sec\.(?:\s*|[:#-]\s*)|sec(?:\s+|[:#-]\s*))(?!abstract\b)[A-Za-z0-9]|"
+    r"/page:\d+|/block:\d+|第\s*\d+\s*[页节图表])",
+    re.IGNORECASE,
+)
+_EVIDENCE_DOI_RE = re.compile(
+    r"(?:doi:\s*|https?://(?:dx\.)?doi\.org/)(10\.\d{4,9}/[^\s;,\])\"'#]+)",
+    re.IGNORECASE,
+)
+_EVIDENCE_BARE_DOI_RE = re.compile(r"^10\.\d{4,9}/[^\s;,\])\"'#]+$")
+_EVIDENCE_ARXIV_RE = re.compile(
+    r"(?:arxiv:\s*|https?://arxiv\.org/(?:abs|pdf)/)"
+    r"((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?/\d{7})(?:v\d+)?)",
+    re.IGNORECASE,
+)
+_EVIDENCE_BARE_ARXIV_RE = re.compile(
+    r"^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?/\d{7})(?:v\d+)?$",
+    re.IGNORECASE,
+)
+_EVIDENCE_TOKEN_SPLIT_RE = re.compile(r"[\s;,]+")
+
+
+def _clean_locator_text(raw: str) -> str:
+    text = str(raw or "").strip()
+    while len(text) >= 2 and text[0] == text[-1] and text[0] in ("`", '"', "'", "*", "_"):
+        text = text[1:-1].strip()
+    return text
+
+
+def is_placeholder_locator(locator: str) -> bool:
+    """Return True when a locator or status cell is empty or a placeholder token."""
+    cleaned = _clean_locator_text(locator)
+    return not cleaned or bool(_PLACEHOLDER_LOCATOR_RE.fullmatch(cleaned))
+
+
+def is_advisory_locator(locator: str) -> bool:
+    """Return True when a locator or URL is an advisory `.amc/research/` token."""
+    cleaned = _clean_locator_text(locator)
+    if not cleaned:
+        return False
+    return bool(_ADVISORY_SCHEME_RE.search(cleaned) or _BARE_EVIDENCE_ID_RE.fullmatch(cleaned))
+
+
+def has_fulltext_locator_depth(locator: str) -> bool:
+    """Return True when a locator carries a non-abstract full-text anchor (page/section/fig/table/eq/block)."""
+    cleaned = _clean_locator_text(locator)
+    if not cleaned or is_placeholder_locator(cleaned) or is_advisory_locator(cleaned):
+        return False
+    return bool(_FULLTEXT_LOCATOR_RE.search(cleaned))
+
+
+def is_abstract_only_locator(locator: str) -> bool:
+    """Return True when a locator points only to an abstract without full-text depth."""
+    cleaned = _clean_locator_text(locator)
+    if not cleaned or is_placeholder_locator(cleaned) or is_advisory_locator(cleaned):
+        return False
+    if _FULLTEXT_LOCATOR_RE.search(cleaned):
+        return False
+    return bool(_ABSTRACT_FRAGMENT_RE.search(cleaned) or _ABSTRACT_STANDALONE_RE.fullmatch(cleaned))
+
+
+def _norm_evidence_doi(raw: str) -> str:
+    val = unquote(raw).strip().split("?", 1)[0].split("#", 1)[0].strip()
+    while val and val[-1] in ".,;/":
+        val = val[:-1]
+    while val.endswith(")") and val.count(")") > val.count("("):
+        val = val[:-1]
+    while val and val[-1] in ".,;/":
+        val = val[:-1]
+    return val.lower()
+
+
+def _norm_evidence_arxiv(raw: str) -> str:
+    val = unquote(raw).strip().split("?", 1)[0].split("#", 1)[0].strip().rstrip("/")
+    if val.lower().endswith(".pdf"):
+        val = val[:-4]
+    val = re.sub(r"v\d+$", "", val, flags=re.IGNORECASE)
+    return val.lower()
+
+
+def extract_evidence_identifiers(entry: Mapping[str, Any]) -> tuple[list[str], list[str]]:
+    """Extract normalized `(dois, arxivs)` from an `evidence.json` entry (prefixed or bare)."""
+    dois: list[str] = []
+    arxivs: list[str] = []
+    seen_dois: set[str] = set()
+    seen_arxivs: set[str] = set()
+
+    def _add_doi(raw: str) -> None:
+        norm = _norm_evidence_doi(raw)
+        if norm and _EVIDENCE_BARE_DOI_RE.fullmatch(norm) and norm not in seen_dois:
+            seen_dois.add(norm)
+            dois.append(norm)
+
+    def _add_arxiv(raw: str) -> None:
+        norm = _norm_evidence_arxiv(raw)
+        if norm and _EVIDENCE_BARE_ARXIV_RE.fullmatch(norm) and norm not in seen_arxivs:
+            seen_arxivs.add(norm)
+            arxivs.append(norm)
+
+    direct_doi = entry.get("doi")
+    if isinstance(direct_doi, str) and direct_doi.strip():
+        cand = re.sub(r"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)", "", direct_doi.strip(), flags=re.IGNORECASE)
+        _add_doi(cand)
+
+    direct_arxiv = entry.get("arxiv")
+    if isinstance(direct_arxiv, str) and direct_arxiv.strip():
+        cand = re.sub(
+            r"^(?:arxiv:\s*|https?://arxiv\.org/(?:abs|pdf)/)",
+            "",
+            direct_arxiv.strip(),
+            flags=re.IGNORECASE,
+        )
+        _add_arxiv(cand)
+
+    for key in ("locator", "url"):
+        raw = entry.get(key)
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        for match in _EVIDENCE_DOI_RE.finditer(raw):
+            _add_doi(match.group(1))
+        for match in _EVIDENCE_ARXIV_RE.finditer(raw):
+            _add_arxiv(match.group(1))
+        # Also detect bare DOI / arXiv tokens (e.g. `10.1000/foo#section:results` or `2401.12345#p.3`).
+        for token in _EVIDENCE_TOKEN_SPLIT_RE.split(raw.strip()):
+            cleaned_tok = _clean_locator_text(token).strip("()[]<>")
+            if not cleaned_tok:
+                continue
+            head = cleaned_tok.split("#", 1)[0].split("?", 1)[0].strip()
+            if _EVIDENCE_BARE_DOI_RE.fullmatch(head):
+                _add_doi(head)
+            elif _EVIDENCE_BARE_ARXIV_RE.fullmatch(head):
+                _add_arxiv(head)
+
+    return dois, arxivs
 GRADUATED_CARD_FIELDS = (
     "working_title",
     "research_question",
@@ -488,7 +651,7 @@ def validate_research_artifacts(repo_root: Path) -> dict[str, Any]:
     if q_path.is_file():
         try:
             q_data = json.loads(q_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             info["valid"] = False
             info["files"]["questions.json"]["valid"] = False
             info["errors"].append(f".amc/research/questions.json invalid JSON: {exc}")
@@ -533,11 +696,16 @@ def validate_research_artifacts(repo_root: Path) -> dict[str, Any]:
                                 )
 
     e_path = research_dir / "evidence.json"
-    info["files"]["evidence.json"] = {"present": e_path.is_file(), "valid": True, "entries": 0}
+    info["files"]["evidence.json"] = {
+        "present": e_path.is_file(),
+        "valid": True,
+        "entries": 0,
+        "provisional_abstract_only": 0,
+    }
     if e_path.is_file():
         try:
             e_data = json.loads(e_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             info["valid"] = False
             info["files"]["evidence.json"]["valid"] = False
             info["errors"].append(f".amc/research/evidence.json invalid JSON: {exc}")
@@ -567,14 +735,26 @@ def validate_research_artifacts(repo_root: Path) -> dict[str, Any]:
                             info["errors"].append(
                                 f"evidence.json entries[{idx}] provenance `{prov}` must be one of {sorted(VALID_PROVENANCE)}."
                             )
-                        if prov == "EXTRACTED" and not str(item.get("locator", "")).strip():
+                        locator = str(item.get("locator", "")).strip()
+                        support = item.get("support")
+                        support_str = str(support).strip() if support is not None else ""
+                        if prov == "EXTRACTED" and is_placeholder_locator(locator):
                             info["valid"] = False
                             info["files"]["evidence.json"]["valid"] = False
                             info["errors"].append(
                                 f"evidence.json entries[{idx}] with provenance EXTRACTED requires a non-empty `locator`."
                             )
-                        support = item.get("support")
-                        if support is not None and str(support) not in VALID_SUPPORT:
+                        elif prov == "EXTRACTED" and is_abstract_only_locator(locator):
+                            if support_str.lower() == "provisional":
+                                info["files"]["evidence.json"]["provisional_abstract_only"] += 1
+                            else:
+                                eid = str(item.get("id") or idx)
+                                info["warnings"].append(
+                                    f"LOCATOR_DEPTH_INSUFFICIENT: evidence.json entries[{idx}] ({eid}) "
+                                    f"uses abstract-only locator `{locator}` without `support: \"provisional\"`; "
+                                    "upgrade to a full-text page/section/figure/block locator or mark provisional."
+                                )
+                        if support is not None and support_str not in VALID_SUPPORT:
                             info["warnings"].append(
                                 f"evidence.json entries[{idx}] uses non-standard support label `{support}`."
                             )
@@ -637,10 +817,41 @@ def probe_research_environment(
     )
     artifacts = validate_research_artifacts(repo_root)
 
+    lit_present = sorted(name for name, found in installed_lit.items() if found)
+    lit_absent = sorted(name for name, found in installed_lit.items() if not found)
+    if len(lit_present) == len(installed_lit):
+        host_lit_status = "ready"
+        host_lit_note = "All checked Antigravity scientific-literature host skills detected."
+    elif lit_present:
+        host_lit_status = "partial"
+        host_lit_note = (
+            "Stage 1 literature search and full-text PDF acquisition rely on host literature "
+            "skills (e.g. Antigravity scientific-literature or user-supplied retrieval tools). "
+            "Missing host skills do not affect POLARIS offline core (`lint` / `verify-derivation` / `doctor --strict`)."
+        )
+    else:
+        host_lit_status = "host_skills_absent"
+        host_lit_note = (
+            "Stage 1 literature search and full-text PDF acquisition are a host dependency "
+            "(Antigravity scientific-literature skills or user-supplied retrieval tools). "
+            "POLARIS offline core (`lint` / `verify-derivation` / `doctor --strict`) remains 100% functional."
+        )
+    stage1_host_dependencies = {
+        "provider": "antigravity/scientific-literature (or user-supplied retrieval tools)",
+        "status": host_lit_status,
+        "available_count": len(lit_present),
+        "total_checked": len(installed_lit),
+        "present": lit_present,
+        "absent": lit_absent,
+        "blocks_core_doctor": False,
+        "note": host_lit_note,
+    }
+
     return {
         "profile": "research",
         "offline_core_intact": True,
         "antigravity_scientific_literature": installed_lit,
+        "stage1_host_dependencies": stage1_host_dependencies,
         "credentials_present": {
             "OPENALEX_API_KEY": bool(active_env.get("OPENALEX_API_KEY")),
         },

@@ -91,14 +91,38 @@ It never silently drops duplicate DOI or arXiv entries on export.
 A resolver hit proves that an identifier exists. Continue to Layer 4 before
 attributing a method, a number, or a limitation.
 
-### Layer 4: Claim-entailment audit
+### Layer 4: Claim-entailment audit & executable epistemic firewall
 
 Existence is not claim support. `review` mode always requires a passage-level
 check with Antigravity `citation-checker`, a local PDF, or `search_web`.
 CLI enforcement is opt-in through `--require-claim-audit` or
-`require_claim_audit` in `.amc/config.json`. Missing coverage emits
-`CLAIM_AUDIT_MISSING` on `theory` or `manuscript` pages that carry references.
-This gate is independent of `--strict`.
+`require_claim_audit` in `.amc/config.json`:
+
+- `CLAIM_AUDIT_MISSING` (error): the Claim Audit table is absent or fails to
+  cover every cited `#ref-N` entry on `theory` or `manuscript` pages.
+- `CLAIM_AUDIT_FAILED` (error): the Claim Audit table is missing a `Locator` or
+  `Status`/`Verdict` column, has an empty/placeholder locator or status, or
+  records a failing entailment status (`unsupported`, `misattributed`,
+  `contradicted`, `refuted`, or unrecognized verdict).
+- `CLAIM_AUDIT_PROVISIONAL` (warning; fails `--strict`): a row is still marked
+  `provisional` awaiting full-text entailment confirmation.
+- `LOCATOR_DEPTH_INSUFFICIENT` (warning; fails `--strict`): a Claim Audit row
+  (or an `EXTRACTED` entry in `.amc/research/evidence.json` not stamped
+  `support: "provisional"`) cites only an `#abstract` locator instead of a
+  full-text page, section, figure, table, equation, or block locator.
+- `EVIDENCE_FIREWALL_VIOLATION` (error; active unconditionally on governed
+  `theory`/`spec`/`manuscript` pages): fires if a governed `## References`
+  entry or Claim Audit locator uses an advisory `.amc/research/` token
+  (`synthesis:`, `note-graph:`, `graphify:`, `evidence:`, or bare `ev-N`), or
+  if an unverified reference matches an identifier present only on `INFERRED`,
+  `AMBIGUOUS`, or `UNKNOWN` entries in `.amc/research/evidence.json`. Ledger-verified
+  DOIs that also appear in later `INFERRED` synthesis rows remain valid.
+- **Promotion bridge (`polaris promote`)**: selects only `EXTRACTED` entries
+  with resolvable DOI or arXiv identifiers and full-text (non-`#abstract`,
+  non-`provisional`) locators, refuses `INFERRED`/`AMBIGUOUS`/`UNKNOWN` and
+  abstract-only rows, optionally verifies identifiers online into
+  `.amc/citations.json` (`--online`), and scaffolds pre-filled Layer-4 Claim
+  Audit rows.
 
 Never fabricate a DOI, an arXiv identifier, an author list, a year, or a
 claim. If verification fails, omit the identifier and keep the sentence

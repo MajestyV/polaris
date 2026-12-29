@@ -14,11 +14,18 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 from urllib.parse import unquote
 
 from . import Finding
 from .lex import LexedDoc
+from .research_profile import (
+    EVIDENCE_SCHEMA,
+    extract_evidence_identifiers,
+    is_abstract_only_locator,
+    is_advisory_locator,
+    is_placeholder_locator,
+)
 
 EXPECTED_LEDGER_SCHEMA = "amc.citations/v1"
 DEFAULT_LEDGER_RELPATH = ".amc/citations.json"
@@ -44,7 +51,9 @@ _AUDIT_HEADING_RE = re.compile(
     r"(?:Citation\s+Audit|Claim\s+Audit|引用核查|论点核查)",
     re.IGNORECASE,
 )
-_CLAIM_REF_RE = re.compile(r"(?:#ref-)?\[?(\d+)\]?")
+_CLAIM_REF_EXPLICIT_RE = re.compile(r"(?:\[(\d+)\]|#ref-(\d+))")
+_CLAIM_REF_BARE_LIST_RE = re.compile(r"^\s*\d+(?:\s*[,;]\s*\d+)*\s*$")
+_TABLE_CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
 
 _VENUE_YEAR_RE = re.compile(
     r"\b(?:Phys\.\s*Rev\.(?:\s*Lett\.|\s*[A-EX])?|Rev\.\s*Mod\.\s*Phys\.|PRX|PRL|PRB|PRA|"
@@ -70,6 +79,113 @@ _PAPER_CUE_PATTERNS: tuple[re.Pattern[str], ...] = (
 _SKIP_REF_PREFIXES = ("---", ">", "<!--", "<details", "</details", "<summary", "</summary")
 _GOVERNED_LEDGER_TIERS = frozenset({"theory", "spec", "manuscript"})
 _CLAIM_AUDIT_TIERS = frozenset({"manuscript", "theory"})
+_NON_EXTRACTED_PROVENANCE = frozenset({"INFERRED", "AMBIGUOUS", "UNKNOWN"})
+_RAW_LINK_TARGET_RE = re.compile(r"\]\(([^)\s]+)\)")
+_RAW_ANCHOR_REF_RE = re.compile(r'^<a id="ref-(\d+)"></a>\[(\d+)\]')
+_CLAIM_REF_COL_RE = re.compile(r"(?:\bRef\b|编号|文献)", re.IGNORECASE)
+_CLAIM_LOCATOR_COL_RE = re.compile(
+    r"(?:\b(?:Locator|Passage|Pages?|Page\s*(?:No\.?|Num(?:ber)?|Ref|Range)|"
+    r"Section|Sec\.|Block|Source\s+Location|Evidence\s+Locator)\b|定位|页码|段落)",
+    re.IGNORECASE,
+)
+_CLAIM_TEXT_COL_RE = re.compile(r"\b(?:claim|scope|statement|summary)\b|论点|主张", re.IGNORECASE)
+_CLAIM_STATUS_COL_RE = re.compile(
+    r"(?:\b(?:Status|Verdict|Entailment|Result)\b|状态|结论|核查)",
+    re.IGNORECASE,
+)
+_CLAIM_FAIL_STATUS_RE = re.compile(
+    r"\b(?:not\s+(?:independently\s+)?(?:supported|verified|confirmed|entailed|checked)|"
+    r"partially\s+unsupported|needs\s+verification|unconfirmed|"
+    r"unsupported|misattributed|contradicted|refuted|fabricated|"
+    r"unverified|fail|failed|false|invalid)\b|不支持|错引|误引|矛盾|未核验|未经核实",
+    re.IGNORECASE,
+)
+_CLAIM_PROVISIONAL_STATUS_RE = re.compile(r"^(?:provisional|暂定)\b", re.IGNORECASE)
+_CLAIM_PASS_STATUS_RE = re.compile(
+    r"^(?:supported|partial(?:ly)?\s+supported|partial|entailed|verified|支持|部分支持)\b",
+    re.IGNORECASE,
+)
+_ADVISORY_IDENT_TOKEN_RE = re.compile(
+    r"\b(?:doi|arxiv):\s*(?:synthesis:|note-graph:|graphify:|evidence:|ev-\d+\b)",
+    re.IGNORECASE,
+)
+
+
+def load_research_evidence(repo_root: Path) -> tuple[list[dict[str, Any]], list[Finding]]:
+    """Load `.amc/research/evidence.json` fail-closed when present; missing file is silent."""
+    root = Path(repo_root).resolve()
+    path = root / ".amc" / "research" / "evidence.json"
+    if not path.is_file():
+        return [], []
+    file_label = ".amc/research/evidence.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return [], [
+            Finding(
+                file=file_label,
+                line=1,
+                severity="error",
+                rule_id="EVIDENCE_FIREWALL_VIOLATION",
+                message=(
+                    f"Cannot verify epistemic firewall: `{file_label}` exists but is unreadable "
+                    f"or invalid UTF-8 JSON ({exc})."
+                ),
+            )
+        ]
+    if not isinstance(payload, dict) or payload.get("schema") != EVIDENCE_SCHEMA:
+        return [], [
+            Finding(
+                file=file_label,
+                line=1,
+                severity="error",
+                rule_id="EVIDENCE_FIREWALL_VIOLATION",
+                message=(
+                    f"Cannot verify epistemic firewall: `{file_label}` schema must be `{EVIDENCE_SCHEMA}`."
+                ),
+            )
+        ]
+    entries = payload.get("entries")
+    if not isinstance(entries, list):
+        return [], [
+            Finding(
+                file=file_label,
+                line=1,
+                severity="error",
+                rule_id="EVIDENCE_FIREWALL_VIOLATION",
+                message=f"Cannot verify epistemic firewall: `{file_label}` `entries` must be a list.",
+            )
+        ]
+    return [item for item in entries if isinstance(item, dict)], []
+
+
+def _index_evidence_provenance(
+    evidence_entries: Sequence[dict[str, Any]] | None,
+) -> tuple[set[str], set[str], dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
+    """Return `(extracted_dois, extracted_arxivs, non_extracted_dois, non_extracted_arxivs)`."""
+    extracted_dois: set[str] = set()
+    extracted_arxivs: set[str] = set()
+    non_extracted_dois: dict[str, tuple[str, str]] = {}
+    non_extracted_arxivs: dict[str, tuple[str, str]] = {}
+    if not evidence_entries:
+        return extracted_dois, extracted_arxivs, non_extracted_dois, non_extracted_arxivs
+
+    for idx, entry in enumerate(evidence_entries):
+        if not isinstance(entry, dict):
+            continue
+        prov = str(entry.get("provenance", "")).strip().upper()
+        eid = str(entry.get("id") or f"entries[{idx}]")
+        dois, arxivs = extract_evidence_identifiers(entry)
+        if prov == "EXTRACTED":
+            extracted_dois.update(dois)
+            extracted_arxivs.update(arxivs)
+        elif prov in _NON_EXTRACTED_PROVENANCE:
+            for doi in dois:
+                non_extracted_dois.setdefault(doi, (prov, eid))
+            for arxiv in arxivs:
+                non_extracted_arxivs.setdefault(arxiv, (prov, eid))
+
+    return extracted_dois, extracted_arxivs, non_extracted_dois, non_extracted_arxivs
 
 
 def _has_paper_mentions(body_lines: list[tuple[int, str]]) -> int | None:
@@ -419,29 +535,74 @@ def _split_table_cells(text: str) -> list[str]:
     stripped = text.strip()
     if stripped.startswith("|"):
         stripped = stripped[1:]
-    if stripped.endswith("|"):
+    if stripped.endswith("|") and not stripped.endswith("\\|"):
         stripped = stripped[:-1]
-    return [cell.strip() for cell in stripped.split("|")]
+    return [cell.replace("\\|", "|").strip() for cell in _TABLE_CELL_SPLIT_RE.split(stripped)]
+
+
+def _extract_claim_row_refs(ref_cell: str) -> list[int]:
+    explicit = [
+        int(m.group(1) or m.group(2))
+        for m in _CLAIM_REF_EXPLICIT_RE.finditer(ref_cell)
+    ]
+    if explicit:
+        return explicit
+    cleaned = ref_cell.strip().strip("`*_ ")
+    if _CLAIM_REF_BARE_LIST_RE.fullmatch(cleaned):
+        return [int(tok) for tok in re.findall(r"\d+", cleaned)]
+    return []
+
+
+def _cell_is_locator_header(cell: str) -> bool:
+    if not _CLAIM_LOCATOR_COL_RE.search(cell):
+        return False
+    # Avoid misclassifying a "Cited claim in this page" column as a Locator column.
+    if _CLAIM_TEXT_COL_RE.search(cell) and not re.search(r"\b(?:Locator|Passage)\b|定位|页码|段落", cell, re.IGNORECASE):
+        return False
+    return True
 
 
 def _header_is_claim_audit(cells: list[str]) -> bool:
     joined = " ".join(cells)
-    has_ref = bool(re.search(r"\bRef\b", joined, re.IGNORECASE))
-    has_marker = bool(re.search(r"\b(?:Verdict|Locator|Passage)\b", joined, re.IGNORECASE))
+    has_ref = bool(_CLAIM_REF_COL_RE.search(joined))
+    has_marker = any(_cell_is_locator_header(c) or bool(_CLAIM_STATUS_COL_RE.search(c)) for c in cells)
     return has_ref and has_marker
 
 
-def _collect_claim_audit_coverage(
+def _detect_claim_audit_columns(cells: list[str]) -> tuple[int, int | None, int | None]:
+    """Return `(ref_col, locator_col, status_col)` for a Claim Audit header row."""
+    ref_col = 0
+    for idx, cell in enumerate(cells):
+        if _CLAIM_REF_COL_RE.search(cell):
+            ref_col = idx
+            break
+    locator_col: int | None = None
+    status_col: int | None = None
+    for idx, cell in enumerate(cells):
+        if idx == ref_col:
+            continue
+        if locator_col is None and _cell_is_locator_header(cell):
+            locator_col = idx
+            continue
+        if status_col is None and _CLAIM_STATUS_COL_RE.search(cell):
+            status_col = idx
+            continue
+    return ref_col, locator_col, status_col
+
+
+def _collect_claim_audit_tables(
     prose_lines: list[tuple[int, str, str, bool, str]],
-) -> tuple[bool, set[int], set[int]]:
-    """Return `(table_found, covered_ref_nums, claim_audit_line_nos)`."""
+) -> tuple[bool, set[int], set[int], list[dict[str, Any]]]:
+    """Return `(table_found, covered_ref_nums, claim_audit_line_nos, tables)`."""
     covered: set[int] = set()
     audit_lines: set[int] = set()
+    tables: list[dict[str, Any]] = []
     table_found = False
     in_audit_section = False
     pending_header = False
     in_table = False
     header_is_audit = False
+    current_table: dict[str, Any] | None = None
 
     for line_no, raw, _masked, is_heading, heading_text in prose_lines:
         if is_heading:
@@ -449,6 +610,7 @@ def _collect_claim_audit_coverage(
             pending_header = False
             in_table = False
             header_is_audit = False
+            current_table = None
             continue
 
         if _is_table_row(raw):
@@ -456,10 +618,24 @@ def _collect_claim_audit_coverage(
             if not in_table:
                 pending_header = True
                 in_table = True
-                header_is_audit = in_audit_section or _header_is_claim_audit(cells)
+                header_is_audit = _header_is_claim_audit(cells) or (
+                    in_audit_section and bool(cells) and bool(_CLAIM_REF_COL_RE.search(cells[0]))
+                )
                 if header_is_audit:
                     table_found = True
                     audit_lines.add(line_no)
+                    ref_col, locator_col, status_col = _detect_claim_audit_columns(cells)
+                    current_table = {
+                        "header_line": line_no,
+                        "headers": cells,
+                        "ref_col": ref_col,
+                        "locator_col": locator_col,
+                        "status_col": status_col,
+                        "rows": [],
+                    }
+                    tables.append(current_table)
+                else:
+                    current_table = None
                 continue
             if pending_header and _TABLE_SEP_RE.match(raw):
                 pending_header = False
@@ -467,18 +643,27 @@ def _collect_claim_audit_coverage(
                     audit_lines.add(line_no)
                 continue
             pending_header = False
-            if header_is_audit:
+            if header_is_audit and current_table is not None:
                 audit_lines.add(line_no)
-                if cells:
-                    for match in _CLAIM_REF_RE.finditer(cells[0]):
-                        covered.add(int(match.group(1)))
+                ref_col = int(current_table["ref_col"])
+                ref_cell = cells[ref_col] if ref_col < len(cells) else ""
+                row_refs = _extract_claim_row_refs(ref_cell)
+                covered.update(row_refs)
+                current_table["rows"].append(
+                    {
+                        "line_no": line_no,
+                        "refs": row_refs,
+                        "cells": cells,
+                    }
+                )
             continue
 
         in_table = False
         pending_header = False
         header_is_audit = False
+        current_table = None
 
-    return table_found, covered, audit_lines
+    return table_found, covered, audit_lines, tables
 
 
 def _paren_groups(text: str) -> list[tuple[int, int, str, str]]:
@@ -571,6 +756,8 @@ def check_citations(
     tier: str | None,
     contract_obj: dict[str, Any] | None = None,
     ledger: dict[str, Any] | None = None,
+    evidence_entries: Sequence[dict[str, Any]] | None = None,
+    evidence_findings: Sequence[Finding] | None = None,
     require_verified_citations: bool = False,
     require_claim_audit: bool = False,
     cache_ttl_days: int = 180,
@@ -605,7 +792,7 @@ def check_citations(
                 (pl.line_no, pl.raw, pl.code_masked_space, pl.is_heading, pl.heading_text)
             )
 
-    table_found, covered_refs, audit_line_nos = _collect_claim_audit_coverage(body_meta)
+    table_found, covered_refs, audit_line_nos, claim_audit_tables = _collect_claim_audit_tables(body_meta)
 
     intext_refs: list[tuple[int, str, int, int, int]] = []
     line_text_by_no = {line_no: text for line_no, text in body_lines}
@@ -794,10 +981,34 @@ def check_citations(
     ref_defs: list[int] = []
     parsed_refs: dict[int, dict[str, Any]] = {}
     parsed_ref_entries: list[tuple[int, dict[str, Any]]] = []
+    governed_tier = tier in _GOVERNED_LEDGER_TIERS
+    if governed_tier and evidence_findings:
+        findings.extend(evidence_findings)
     for line_no, raw_line in ref_lines:
         s = raw_line.strip()
         if not s or any(s.startswith(prefix) for prefix in _SKIP_REF_PREFIXES):
             continue
+        link_targets = _RAW_LINK_TARGET_RE.findall(s)
+        advisory_target = next((t for t in link_targets if is_advisory_locator(t)), None)
+        advisory_ident_match = _ADVISORY_IDENT_TOKEN_RE.search(s)
+        if governed_tier and (advisory_target is not None or advisory_ident_match is not None):
+            token_hint = advisory_target or (advisory_ident_match.group(0) if advisory_ident_match else s[:90])
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="EVIDENCE_FIREWALL_VIOLATION",
+                    message=(
+                        f"Governed `## References` entry uses advisory `.amc/research/` token "
+                        f"`{token_hint}`; promote only verified bibliographic identifiers via `.amc/citations.json`."
+                    ),
+                )
+            )
+            anchor_match = _RAW_ANCHOR_REF_RE.match(s)
+            if anchor_match and not _REF_LINE_RE.match(s):
+                ref_defs.append(int(anchor_match.group(2)))
+                continue
         match = _REF_LINE_RE.match(s)
         if not match:
             findings.append(
@@ -1106,6 +1317,10 @@ def check_citations(
         if doi_value:
             doc_doi_to_num.setdefault(normalize_doi(str(doi_value)), num)
 
+    extracted_ev_dois, extracted_ev_arxivs, non_extracted_ev_dois, non_extracted_ev_arxivs = (
+        _index_evidence_provenance(evidence_entries)
+    )
+
     if run_ledger:
         now = datetime.now(timezone.utc)
         ttl = timedelta(days=max(int(cache_ttl_days), 0))
@@ -1122,6 +1337,39 @@ def check_citations(
             )
             line_no = int(parsed["line_no"])
             if record is None:
+                ref_doi = parsed.get("doi")
+                ref_arxiv = parsed.get("arxiv")
+                firewall_hit: tuple[str, str, str] | None = None
+                if governed_tier:
+                    if (
+                        ref_doi
+                        and ref_doi in non_extracted_ev_dois
+                        and ref_doi not in extracted_ev_dois
+                    ):
+                        prov, eid = non_extracted_ev_dois[ref_doi]
+                        firewall_hit = (f"doi:{ref_doi}", prov, eid)
+                    elif (
+                        ref_arxiv
+                        and ref_arxiv in non_extracted_ev_arxivs
+                        and ref_arxiv not in extracted_ev_arxivs
+                    ):
+                        prov, eid = non_extracted_ev_arxivs[ref_arxiv]
+                        firewall_hit = (f"arXiv:{ref_arxiv}", prov, eid)
+                if firewall_hit is not None:
+                    ident_label, prov, eid = firewall_hit
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="EVIDENCE_FIREWALL_VIOLATION",
+                            message=(
+                                f"Unverified governed reference `[{num}]` (`{ident_label}`) matches only "
+                                f"`{prov}` advisory evidence entry `{eid}` in `.amc/research/evidence.json`; "
+                                "verify a primary full-text source into `.amc/citations.json` before citing."
+                            ),
+                        )
+                    )
                 if tier in _GOVERNED_LEDGER_TIERS or require_verified_citations:
                     findings.append(
                         Finding(
@@ -1255,7 +1503,52 @@ def check_citations(
     else:
         metadata_status = "unchecked (offline)"
 
-    # Layer 4: opt-in claim-audit table
+    # Layer 4 firewall: advisory tokens in Claim Audit locators are always blocked on governed tiers
+    advisory_audit_lines: set[int] = set()
+    if governed_tier and claim_audit_tables:
+        for table in claim_audit_tables:
+            loc_col = table["locator_col"]
+            ref_col = int(table["ref_col"])
+            for row in table["rows"]:
+                row_line = int(row["line_no"])
+                cells = row["cells"]
+                if loc_col is not None and loc_col < len(cells):
+                    loc_val = cells[loc_col]
+                    if is_advisory_locator(loc_val):
+                        advisory_audit_lines.add(row_line)
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=row_line,
+                                severity="error",
+                                rule_id="EVIDENCE_FIREWALL_VIOLATION",
+                                message=(
+                                    f"Claim-audit locator `{loc_val}` uses an advisory `.amc/research/` token; "
+                                    "provide a verified full-text passage locator."
+                                ),
+                            )
+                        )
+                else:
+                    for cidx, cell in enumerate(cells):
+                        if cidx == ref_col:
+                            continue
+                        if is_advisory_locator(cell):
+                            advisory_audit_lines.add(row_line)
+                            findings.append(
+                                Finding(
+                                    file=rel_path,
+                                    line=row_line,
+                                    severity="error",
+                                    rule_id="EVIDENCE_FIREWALL_VIOLATION",
+                                    message=(
+                                        f"Claim-audit row uses an advisory `.amc/research/` token `{cell}`; "
+                                        "provide a verified full-text passage locator."
+                                    ),
+                                )
+                            )
+                            break
+
+    # Layer 4: opt-in claim-audit table enforcement (D1 + D3)
     if (
         require_claim_audit
         and tier in _CLAIM_AUDIT_TIERS
@@ -1275,6 +1568,107 @@ def check_citations(
                     ),
                 )
             )
+        for table in claim_audit_tables:
+            header_line = int(table["header_line"])
+            loc_col = table["locator_col"]
+            status_col = table["status_col"]
+            missing_cols: list[str] = []
+            if loc_col is None:
+                missing_cols.append("Locator")
+            if status_col is None:
+                missing_cols.append("Status/Verdict")
+            if missing_cols:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=header_line,
+                        severity="error",
+                        rule_id="CLAIM_AUDIT_FAILED",
+                        message=(
+                            "Claim-audit table must include both a Locator column and a Status/Verdict "
+                            f"column (missing: {', '.join(missing_cols)})."
+                        ),
+                    )
+                )
+            for row in table["rows"]:
+                row_line = int(row["line_no"])
+                cells = row["cells"]
+                row_refs = row["refs"]
+                ref_label = ", ".join(f"[{r}]" for r in row_refs) if row_refs else "row"
+                if loc_col is not None:
+                    loc_val = cells[loc_col] if loc_col < len(cells) else ""
+                    if is_placeholder_locator(loc_val):
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=row_line,
+                                severity="error",
+                                rule_id="CLAIM_AUDIT_FAILED",
+                                message=f"Claim-audit {ref_label} has an empty or placeholder Locator (`{loc_val}`).",
+                            )
+                        )
+                    elif row_line not in advisory_audit_lines and is_abstract_only_locator(loc_val):
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=row_line,
+                                severity="warning",
+                                rule_id="LOCATOR_DEPTH_INSUFFICIENT",
+                                message=(
+                                    f"Claim-audit {ref_label} uses abstract-only locator `{loc_val}`; "
+                                    "upgrade to a full-text page/section/figure/block locator."
+                                ),
+                            )
+                        )
+                if status_col is not None:
+                    raw_status = cells[status_col] if status_col < len(cells) else ""
+                    clean_status = raw_status.strip().strip("`*_\"' ")
+                    if is_placeholder_locator(clean_status):
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=row_line,
+                                severity="error",
+                                rule_id="CLAIM_AUDIT_FAILED",
+                                message=f"Claim-audit {ref_label} has an empty or placeholder Status (`{raw_status}`).",
+                            )
+                        )
+                    elif _CLAIM_FAIL_STATUS_RE.search(clean_status):
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=row_line,
+                                severity="error",
+                                rule_id="CLAIM_AUDIT_FAILED",
+                                message=f"Claim-audit {ref_label} failed entailment check with status `{clean_status}`.",
+                            )
+                        )
+                    elif _CLAIM_PROVISIONAL_STATUS_RE.match(clean_status):
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=row_line,
+                                severity="warning",
+                                rule_id="CLAIM_AUDIT_PROVISIONAL",
+                                message=(
+                                    f"Claim-audit {ref_label} is still marked `{clean_status}`; "
+                                    "confirm full-text entailment before final release."
+                                ),
+                            )
+                        )
+                    elif not _CLAIM_PASS_STATUS_RE.match(clean_status):
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=row_line,
+                                severity="error",
+                                rule_id="CLAIM_AUDIT_FAILED",
+                                message=(
+                                    f"Claim-audit {ref_label} uses unrecognized status `{clean_status}`; "
+                                    "expected `supported`, `partial`, `provisional`, `misattributed`, or `unsupported`."
+                                ),
+                            )
+                        )
 
     stats: dict[str, Any] = {
         "intext_clicks": len(intext_refs),

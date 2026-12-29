@@ -26,6 +26,10 @@ python3 ../../skills/polaris-compose/scripts/polaris.py verify-derivation docs/t
 
 # 3. Strict offline lint across all governed docs (citations + Layer-4 claim audit + OTDV + amc-spec)
 python3 ../../skills/polaris-compose/scripts/polaris.py lint docs/ --strict --require-verified-citations --require-claim-audit --require-verified-derivations
+
+# 4. Launch live local interactive constellation (127.0.0.1, ~0.5-1s hot-swap) or export offline graph.html
+python3 ../../skills/polaris-compose/scripts/polaris.py graph --serve --open
+python3 ../../skills/polaris-compose/scripts/polaris.py graph --out graph.html --check
 ```
 
 *(On native Windows PowerShell, replace `python3 ../../skills/...` with `python ..\..\skills\polaris-compose\scripts\polaris.py ...`, or invoke `polaris ...` directly after `pip install .`. To refresh `.amc/citations.json` online via Crossref / OpenAlex, run `python3 ../../skills/polaris-compose/scripts/polaris.py verify-citations docs/review.md --online --strict`.)*

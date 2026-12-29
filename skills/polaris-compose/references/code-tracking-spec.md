@@ -111,8 +111,22 @@ Optional hardware, EDA, and provenance fields:
   `CONTRACT_MISSING_ARTIFACT`. A declared `source` that escapes the
   repository root or does not resolve emits
   `CONTRACT_MISSING_ARTIFACT_SOURCE`.
-- `results[]`: `{id, metric, unit, path}` on `manuscript` or `spec` pages. A
-  missing path emits `CONTRACT_MISSING_RESULT`.
+- `results[]`: `{id, metric, unit, path}` on `manuscript` or `spec` pages, with
+  optional provenance and numeric-drift bindings:
+  - `sha256`: 64-character hex digest verified against live bytes of `path`.
+  - `run_id`: identifier resolved in the pure-stdlib run ledger `.amc/runs.json`
+    (`polaris.runs/v1`, recorded via `polaris record-run --id ... --path ... --command ... [--seed ...] [--split ...] [--corner ...]`);
+    verifies matching path and live SHA-256 digest (`INVALID_RUN_LEDGER` if the
+    ledger itself is corrupt).
+  - `json_path` (e.g., `"metrics.mae"`, `"rows[0].acc"`) or `csv_column` (with
+    optional `csv_row` or `csv_where`) paired with optional `expected_value`
+    (alias `value`) and optional absolute tolerance `tol` (`abs(actual - expected) <= tol`;
+    when `tol` is omitted, defaults to relative tolerance `1e-6` with an
+    absolute floor of `1e-9`).
+  - A missing file emits `CONTRACT_MISSING_RESULT`. A hash mismatch, missing
+    `run_id`, missing JSON/CSV key, non-numeric cell, or numeric disagreement
+    emits `CONTRACT_RESULT_DRIFT` (error). Plain `{id, metric, unit, path}`
+    entries remain backward compatible and verify file existence only.
 
 ### Acceptance gates
 

@@ -47,7 +47,7 @@
       "id": "ev-5",
       "claim": "Inkjet antisolvent printing of C8-BTBT and meniscus-guided solution shearing grow aligned single-crystalline thin films over large substrates.",
       "provenance": "EXTRACTED",
-      "locator": "doi:10.1038/nature10313;doi:10.1038/nmat3650",
+      "locator": "doi:10.1038/nature10313#pp.364-367;doi:10.1038/nmat3650#pp.665-671",
       "support": "source_backed",
       "source": "Minemawari et al. (2011) Nature; Diao et al. (2013) Nat. Mater.",
       "citation_eligible": false,
@@ -58,7 +58,7 @@
       "claim": "Fused-ring electron acceptor Y6 with an electron-deficient benzothiadiazole core enabled single-junction organic solar cells exceeding 15% efficiency.",
       "provenance": "EXTRACTED",
       "locator": "doi:10.1016/j.joule.2019.01.004#abstract",
-      "support": "source_backed",
+      "support": "provisional",
       "source": "Yuan et al. (2019) Joule",
       "citation_eligible": false,
       "requires_citation_verification": true

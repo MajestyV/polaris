@@ -38,11 +38,11 @@ This theory page derives Equation (2) as the analytically falsifiable baseline a
 
 ## Claim Audit
 
-| Ref | Cited claim in this page | Evidence / audit status |
-| --- | --- | --- |
-| [1] | Non-adiabatic electron-transfer rate $k_{\mathrm{ET}}$ exponential barrier $-\lambda / (4 k_{\mathrm{B}} T)$ at $\Delta G = 0$ | Verified against Nobel Lecture review (Marcus, 1993) |
-| [2] | Hopping transport mapping of $J$, $\lambda$, and Einstein mobility in organic molecular semiconductors | Verified against comprehensive review (Coropceanu et al., 2007) |
-| [3] | Breakdown of localized hopping into dynamic-disorder transient localization in high-mobility crystals | Verified against Nature Materials perspective (Fratini et al., 2020) |
+| Ref | Cited claim in this page | Locator | Status |
+| --- | --- | --- | --- |
+| [1] | Non-adiabatic electron-transfer rate $k_{\mathrm{ET}}$ exponential barrier $-\lambda / (4 k_{\mathrm{B}} T)$ at $\Delta G = 0$ | `doi:10.1103/revmodphys.65.599#pp.599-610` | supported |
+| [2] | Hopping transport mapping of $J$, $\lambda$, and Einstein mobility in organic molecular semiconductors | `doi:10.1021/cr050140x#section:charge-transfer-theory` | supported |
+| [3] | Breakdown of localized hopping into dynamic-disorder transient localization in high-mobility crystals | `doi:10.1038/s41563-020-0647-2#section:transient-localization` | supported |
 
 ## References
 

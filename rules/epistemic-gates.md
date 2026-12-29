@@ -19,10 +19,14 @@ manuscript authoring:
    cross-field analogies, RAG excerpts, and `INFERRED`/`AMBIGUOUS` graph
    bridges inside `.amc/research/` until verified by primary sources or
    falsification checks. Never launder RAG prose or `INFERRED`/`AMBIGUOUS`
-   edges into `## References`.
+   edges into `## References` (`polaris lint` enforces
+   `EVIDENCE_FIREWALL_VIOLATION`; use `polaris promote` for eligible full-text
+   `EXTRACTED` entries).
 3. **Source Depth Before Diagnosis**: Do not diagnose a paper's story or verify
    claim entailment from a title or abstract alone; read full-text locators or
-   explicitly stamp the output `provisional (source-depth-limited)`.
+   explicitly stamp the output `provisional (source-depth-limited)` (`polaris
+   doctor --profile research --strict` and `polaris lint --require-claim-audit`
+   enforce `LOCATOR_DEPTH_INSUFFICIENT` and `CLAIM_AUDIT_FAILED`).
 4. **Calibrated Claim Strength**: Preserve the unified 5-verb strength scale
    plus 3 orthogonal qualifiers (`Mechanism`, `Generality`, `Application`).
    Never inflate verb strength or drop scope caveats during polishing.

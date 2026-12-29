@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified Academic Markdown Composer CLI: lint, init, doctor, and citation tools."""
+"""Unified POLARIS CLI: lint, init, doctor, citation, promotion, run-ledger, and adapter tools."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from .derivation import (
     load_derivation_ledger,
 )
 from .invariants import EXPECTED_CONFIG_SCHEMA, load_project_config
+from .runs import DEFAULT_RUN_LEDGER_RELPATH, EXPECTED_RUN_LEDGER_SCHEMA, load_run_ledger
 from .scaffold import (
     VALID_TIERS,
     render_project_config,
@@ -350,6 +351,28 @@ def _derivation_ledger_status(repo_root: Path) -> dict[str, Any]:
     return info
 
 
+def _run_ledger_status(repo_root: Path) -> dict[str, Any]:
+    target = repo_root / DEFAULT_RUN_LEDGER_RELPATH
+    info: dict[str, Any] = {
+        "path": target.as_posix(),
+        "present": target.is_file(),
+        "valid": False,
+        "schema": None,
+        "runs": 0,
+    }
+    if not target.is_file():
+        return info
+    ledger, findings = load_run_ledger(repo_root, None)
+    if ledger is None or findings:
+        info["errors"] = [finding.message for finding in findings] or ["Run ledger is invalid."]
+        return info
+    runs = ledger.get("runs")
+    info["schema"] = ledger.get("schema")
+    info["runs"] = len(runs) if isinstance(runs, list) else 0
+    info["valid"] = ledger.get("schema") == EXPECTED_RUN_LEDGER_SCHEMA
+    return info
+
+
 def _resolve_skill_root(repo_root: Path | None = None) -> Path:
     """Resolve `polaris-compose` skill root from env, source tree, installed host layouts, or wheel bundle."""
     env_home = os.environ.get("POLARIS_HOME", "").strip()
@@ -414,6 +437,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     config_info = _config_status(repo_root)
     ledger_info = _ledger_status(repo_root)
     deriv_ledger_info = _derivation_ledger_status(repo_root)
+    run_ledger_info = _run_ledger_status(repo_root)
     backends = probe_optional_backends(repo_root=repo_root)
     profile = getattr(args, "profile", "core")
     research_info = probe_research_environment(repo_root) if profile == "research" else None
@@ -421,7 +445,10 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         research_gate_ok = True
         if research_info is not None:
             art = research_info.get("research_artifacts", {})
-            artifacts_ok = (not art.get("present")) or bool(art.get("valid"))
+            depth_warnings = [
+                w for w in (art.get("warnings") or []) if str(w).startswith("LOCATOR_DEPTH_INSUFFICIENT:")
+            ]
+            artifacts_ok = (not art.get("present")) or (bool(art.get("valid")) and not depth_warnings)
             security_ok = not research_info.get("security_warnings")
             compliance_ok = not research_info.get("compliance_warnings")
             research_gate_ok = bool(artifacts_ok and security_ok and compliance_ok)
@@ -432,6 +459,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             and (not config_info["present"] or config_info["valid"])
             and (not ledger_info["present"] or ledger_info["valid"])
             and (not deriv_ledger_info["present"] or deriv_ledger_info["valid"])
+            and (not run_ledger_info["present"] or run_ledger_info["valid"])
             and research_gate_ok
         )
     else:
@@ -460,6 +488,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         "config": config_info,
         "ledger": ledger_info,
         "derivation_ledger": deriv_ledger_info,
+        "run_ledger": run_ledger_info,
         "backends": backends,
         "network_probe": "skipped (offline default; use verify-citations --online)",
     }
@@ -486,10 +515,23 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 f"derivation_ledger: {deriv_ledger_info['path'] if deriv_ledger_info['present'] else 'not found'} "
                 f"valid={deriv_ledger_info['valid']} records={deriv_ledger_info['records']}"
             ),
+            (
+                f"run_ledger: {run_ledger_info['path'] if run_ledger_info['present'] else 'not found'} "
+                f"valid={run_ledger_info['valid']} runs={run_ledger_info['runs']}"
+            ),
             f"backends: {json.dumps(backends, ensure_ascii=False, sort_keys=True)}",
             f"network_probe: {payload['network_probe']}",
         ]
         if research_info is not None:
+            host_deps = research_info.get("stage1_host_dependencies", {})
+            if isinstance(host_deps, dict) and host_deps:
+                lines.append(
+                    "research_stage1_host_skills: "
+                    f"status={host_deps.get('status')} "
+                    f"({host_deps.get('available_count', 0)}/{host_deps.get('total_checked', 0)})"
+                )
+                if host_deps.get("absent"):
+                    lines.append(f"research_stage1_host_note: {host_deps.get('note', '')}")
             adapters = research_info["optional_adapters"]
             avail = [k for k, v in adapters.items() if v["available"]]
             missing_opt = [k for k, v in adapters.items() if not v["available"]]
@@ -503,6 +545,10 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 f"research_artifacts: present={research_info['research_artifacts']['present']} "
                 f"valid={research_info['research_artifacts']['valid']}"
             )
+            for err in research_info["research_artifacts"].get("errors", []):
+                lines.append(f"research_artifact_error: {err}")
+            for warn in research_info["research_artifacts"].get("warnings", []):
+                lines.append(f"research_artifact_warning: {warn}")
             for warn in research_info.get("security_warnings", []):
                 lines.append(f"security_warning: {warn}")
             for warn in research_info.get("compliance_warnings", []):
@@ -535,6 +581,103 @@ def _cmd_research_init(args: argparse.Namespace) -> int:
                 print(f"  wrote: {item}")
         else:
             print("  unchanged: starter files already exist (pass --force to overwrite)")
+    return 0
+
+
+def _cmd_promote(args: argparse.Namespace) -> int:
+    from .promote import promote_evidence
+
+    repo_root = Path(args.repo_root).resolve() if args.repo_root else detect_repo_root()
+    ev_path = Path(args.evidence) if args.evidence else None
+    ledger_path = Path(args.ledger) if args.ledger else None
+    out_path = Path(args.claim_audit_out) if args.claim_audit_out else None
+    try:
+        res = promote_evidence(
+            repo_root,
+            evidence_path=ev_path,
+            ledger_path=ledger_path,
+            entry_ids=args.ids or None,
+            online=bool(args.online),
+            write_ledger=bool(args.online and not args.no_write),
+            claim_audit_out=out_path,
+            lang=args.lang,
+            force=bool(args.force),
+            timeout=args.timeout,
+        )
+    except (FileExistsError, FileNotFoundError, OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    counts = res.get("counts", {})
+    ok = bool(res.get("ok"))
+    if args.strict and (int(counts.get("rejected", 0)) > 0 or int(counts.get("pending_online", 0)) > 0):
+        ok = False
+    payload = dict(res)
+    payload["ok"] = ok
+    if args.json:
+        sys.stdout.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    else:
+        lines = [
+            f"evidence: {payload['evidence_path']}",
+            f"ledger: {payload['ledger_path']} (written={payload['ledger_written']})",
+            f"online: {payload['online']}",
+            (
+                "counts: "
+                f"promoted={counts.get('promoted', 0)} rejected={counts.get('rejected', 0)} "
+                f"verified={counts.get('verified', 0)} pending_online={counts.get('pending_online', 0)}"
+            ),
+            f"ok: {ok}",
+        ]
+        for rej in payload.get("rejected", []):
+            lines.append(f"  rejected {rej['id']}: {rej['reason']} ({rej['detail']})")
+        if payload.get("claim_audit_written"):
+            lines.append(f"claim_audit_out: {payload['claim_audit_written']}")
+        elif payload.get("promoted"):
+            lines.append("")
+            lines.append(str(payload.get("claim_audit_markdown", "")).rstrip())
+        sys.stdout.write("\n".join(lines) + "\n")
+    return 0 if ok else 1
+
+
+def _cmd_record_run(args: argparse.Namespace) -> int:
+    from .runs import record_run
+
+    repo_root = Path(args.repo_root).resolve() if args.repo_root else detect_repo_root()
+    seed_val: int | str | None = None
+    if args.seed is not None:
+        raw_seed = str(args.seed).strip()
+        if raw_seed:
+            try:
+                seed_val = int(raw_seed)
+            except ValueError:
+                seed_val = raw_seed
+    try:
+        res = record_run(
+            repo_root,
+            run_id=args.id,
+            result_path=args.path,
+            command=args.command,
+            seed=seed_val,
+            split=args.split,
+            corner=args.corner,
+            runs_path=args.runs_ledger,
+        )
+    except (FileNotFoundError, OSError, UnicodeDecodeError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        sys.stdout.write(json.dumps(res, indent=2, ensure_ascii=False) + "\n")
+    else:
+        rec = res["record"]
+        lines = [
+            f"ledger: {res['ledger_path']}",
+            f"id: {rec['id']}",
+            f"path: {rec['path']}",
+            f"sha256: {rec['sha256']}",
+            f"total_runs: {res['total_runs']}",
+            f"ok: {res['ok']}",
+        ]
+        sys.stdout.write("\n".join(lines) + "\n")
     return 0
 
 
@@ -1104,6 +1247,98 @@ def _cmd_eval_rag(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_graph(args: argparse.Namespace) -> int:
+    import webbrowser
+    from .graph import build_graph_ir, create_live_server, validate_graph_ir
+    from .graph_ui import render_graph_html
+
+    target = getattr(args, "workspace", None)
+    if args.repo_root:
+        repo_root = Path(args.repo_root).resolve()
+    elif target:
+        repo_root = Path(target).resolve()
+    else:
+        repo_root = detect_repo_root()
+
+    if not repo_root.is_dir():
+        print(f"error: workspace directory not found: {repo_root}", file=sys.stderr)
+        return 2
+
+    ir = build_graph_ir(repo_root, title=args.title)
+    ok, violations = validate_graph_ir(ir)
+    has_inputs = bool((ir.get("meta") or {}).get("input_hashes"))
+
+    if args.check:
+        if not has_inputs:
+            violations = [*violations, "EMPTY_WORKSPACE:no .amc/ or docs/*.md inputs found"]
+            ok = False
+        if not ok:
+            if args.json:
+                sys.stdout.write(json.dumps({"ok": False, "violations": violations, "meta": ir["meta"]}, indent=2, ensure_ascii=False) + "\n")
+            else:
+                print(f"FAIL: polaris graph --check ({len(violations)} violation(s))", file=sys.stderr)
+                for v in violations:
+                    print(f"  violation: {v}", file=sys.stderr)
+            return 1
+
+    if args.json_out:
+        out_json = Path(args.json_out)
+        write_lf(out_json, json.dumps(ir, indent=2, ensure_ascii=False) + "\n", force=True)
+
+    out_html_path = args.out or args.output
+    if out_html_path:
+        rendered = render_graph_html(ir, live_mode=False, poll_ms=int(args.poll_ms))
+        write_lf(Path(out_html_path), rendered, force=True)
+
+    if args.serve:
+        try:
+            server = create_live_server(
+                repo_root,
+                host=str(args.host),
+                port=int(args.port),
+                title=args.title,
+                poll_ms=int(args.poll_ms),
+                debounce_ms=int(args.debounce_ms),
+            )
+        except (ValueError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+
+        host_display, actual_port = server.server_address[:2]
+        url = f"http://{host_display}:{actual_port}/"
+        print(f"POLARIS live provenance explorer serving {repo_root}")
+        print(f"  URL:  {url}  (loopback-only; polls every {int(args.poll_ms)} ms; Ctrl+C to stop)")
+        if args.open:
+            try:
+                webbrowser.open(url)
+            except Exception:
+                pass
+        try:
+            server.serve_forever(poll_interval=0.25)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
+        return 0
+
+    if args.json:
+        sys.stdout.write(json.dumps(ir, indent=2, ensure_ascii=False) + "\n")
+    else:
+        counts = ir["meta"]["counts"]
+        print(f"workspace: {repo_root}")
+        print(f"hash: {ir['meta']['workspace_hash'][:16]}")
+        print(
+            f"graph: {counts['nodes']} nodes, {counts['edges']} edges "
+            f"({counts['blocked_edges']} firewall-blocked)"
+        )
+        print(f"invariants_ok: {ok}")
+        if out_html_path:
+            print(f"html: {Path(out_html_path)}")
+        if args.json_out:
+            print(f"json: {Path(args.json_out)}")
+    return 0 if ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="polaris",
@@ -1202,6 +1437,57 @@ def build_parser() -> argparse.ArgumentParser:
     rinit.add_argument("--force", action="store_true", help="Overwrite existing .amc/research/ starter files.")
     rinit.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     rinit.set_defaults(func=_cmd_research_init)
+
+    promote = sub.add_parser(
+        "promote",
+        help="Promote eligible EXTRACTED full-text evidence entries into .amc/citations.json and scaffold Claim Audit rows.",
+    )
+    promote.add_argument("--repo-root", default=None, help="Repository root containing .amc/research/evidence.json.")
+    promote.add_argument("--evidence", default=None, help="Override path to evidence.json.")
+    promote.add_argument("--ledger", default=None, help="Override path to .amc/citations.json.")
+    promote.add_argument(
+        "--id",
+        dest="ids",
+        action="append",
+        default=[],
+        help="Specific evidence entry id(s) to promote (repeatable).",
+    )
+    promote.add_argument(
+        "--online",
+        action="store_true",
+        help="Allow online Crossref/OpenAlex/arXiv lookup and write verified entries to .amc/citations.json.",
+    )
+    promote.add_argument("--no-write", action="store_true", help="Do not write ledger updates even with --online.")
+    promote.add_argument(
+        "--claim-audit-out",
+        default=None,
+        help="Write scaffolded Layer-4 Claim Audit Markdown table to this path.",
+    )
+    promote.add_argument("--lang", choices=("en", "zh"), default="en", help="Language for formatted citation previews.")
+    promote.add_argument("--force", action="store_true", help="Overwrite an existing --claim-audit-out file.")
+    promote.add_argument("--timeout", type=float, default=15.0, help="Network timeout in seconds.")
+    promote.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit 1 if any evidence entry is rejected or remains pending online verification.",
+    )
+    promote.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    promote.set_defaults(func=_cmd_promote)
+
+    rec_run = sub.add_parser(
+        "record-run",
+        help="Record an experiment output artifact SHA-256 and command provenance into .amc/runs.json.",
+    )
+    rec_run.add_argument("--id", required=True, help="Unique run identifier referenced by results[].run_id.")
+    rec_run.add_argument("--path", required=True, help="Result artifact file inside repository root (JSON/CSV/etc.).")
+    rec_run.add_argument("--command", required=True, help="Reproducible command string that generated the result.")
+    rec_run.add_argument("--seed", default=None, help="Optional RNG seed (integer or string).")
+    rec_run.add_argument("--split", default=None, help="Optional dataset split (e.g. test, val).")
+    rec_run.add_argument("--corner", default=None, help="Optional PVT/operating corner (e.g. TT_25C_0p8V).")
+    rec_run.add_argument("--repo-root", default=None, help="Repository root containing the result file.")
+    rec_run.add_argument("--runs-ledger", default=None, help="Override path to .amc/runs.json.")
+    rec_run.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    rec_run.set_defaults(func=_cmd_record_run)
 
     verify = sub.add_parser("verify-citations", help="Verify document references against the citation ledger.")
     verify.add_argument("path", help="Markdown file whose references should be verified.")
@@ -1432,6 +1718,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="Exit 1 unless decision is APPROVE_LIGHTRAG_ADAPTER.",
     )
     eval_rag.set_defaults(func=_cmd_eval_rag)
+
+    graph_p = sub.add_parser(
+        "graph",
+        help="Build, validate, export, or live-serve an interactive epistemic provenance constellation.",
+    )
+    graph_p.add_argument("workspace", nargs="?", default=None, help="Target POLARIS workspace directory (default: auto-detected repo root).")
+    graph_p.add_argument("--repo-root", default=None, help="Explicit repository root override.")
+    graph_p.add_argument("--out", default=None, help="Write self-contained offline interactive HTML to this path.")
+    graph_p.add_argument("--output", default=None, help="Alias for --out.")
+    graph_p.add_argument("--json-out", default=None, help="Write canonical polaris.graph/v1 IR JSON to this path.")
+    graph_p.add_argument("--title", default=None, help="Custom title displayed in the interactive viewer.")
+    graph_p.add_argument("--check", action="store_true", help="Fail closed (exit 1) on Epistemic Firewall or schema violations.")
+    graph_p.add_argument("--serve", action="store_true", help="Start a loopback-only live-reloading local web server (127.0.0.1).")
+    graph_p.add_argument("--host", default="127.0.0.1", help="Loopback bind address for --serve (127.0.0.1 or localhost only).")
+    graph_p.add_argument("--port", type=int, default=8765, help="Port for --serve (default: 8765; 0 picks an ephemeral port).")
+    graph_p.add_argument("--poll-ms", type=int, default=500, help="Client poll interval in ms for --serve (default: 500).")
+    graph_p.add_argument("--debounce-ms", type=int, default=150, help="Server write-stability debounce in ms (default: 150).")
+    graph_p.add_argument("--open", action="store_true", help="Open the local browser automatically when --serve starts.")
+    graph_p.add_argument("--json", action="store_true", help="Emit canonical polaris.graph/v1 IR JSON to stdout.")
+    graph_p.set_defaults(func=_cmd_graph)
 
     return parser
 

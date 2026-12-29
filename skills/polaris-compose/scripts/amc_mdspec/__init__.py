@@ -63,7 +63,7 @@ class FileReport:
         }
 
 
-from .citations import check_citations, load_citation_ledger  # noqa: E402
+from .citations import check_citations, load_citation_ledger, load_research_evidence  # noqa: E402
 from .contract import check_contract  # noqa: E402
 from .derivation import check_derivation, load_derivation_ledger  # noqa: E402
 from .hygiene import check_hygiene, collect_secret_values, redact_findings  # noqa: E402
@@ -153,6 +153,7 @@ def audit_file(
 
     ledger, ledger_findings = load_citation_ledger(root, citations_path)
     findings.extend(ledger_findings)
+    evidence_entries, evidence_findings = load_research_evidence(root)
     req_verified = bool(require_verified_citations or cfg.get("require_verified_citations", False))
     req_claim = bool(require_claim_audit or cfg.get("require_claim_audit", False))
     ttl_days = int(cfg.get("citation_cache_ttl_days", 180))
@@ -162,6 +163,8 @@ def audit_file(
         tier=tier,
         contract_obj=contract_obj,
         ledger=ledger,
+        evidence_entries=evidence_entries,
+        evidence_findings=evidence_findings,
         require_verified_citations=req_verified,
         require_claim_audit=req_claim,
         cache_ttl_days=ttl_days,

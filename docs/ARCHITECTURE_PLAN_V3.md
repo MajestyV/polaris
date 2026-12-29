@@ -63,3 +63,4 @@ flowchart LR
 1. **阶段一（v3.0 — 已完成并收敛）**：零第三方依赖 MIT 核心落地——Antigravity 插件信封、`/polaris` + `/polaris-ideate` + `/polaris-compose` 三技能、`polaris-diverge` + `polaris-audit` 双子智能体、`trigger: model_decision` 按需规则、PEP 517 wheel 自含载荷与跨平台 `polaris install`、`doctor --profile research --strict` 离线合规门禁与 100 项自动化单测。
 2. **阶段二（v3.1 — 下一阶段）**：接入可选外部适配器封装（`MinerU` 定位器升级、`scansci-pdf legal_only` 队列封装、`paper-qa contracrow` 两步矛盾检测、`graphify --code-only` Track B 加速），全程保持卸载后核心 100% 绿灯。
 3. **阶段三（v3.2 — 预注册证伪门禁）**：开放已解析 Markdown 笔记的 opt-in `graphify` 语义类比图谱，并以 `>=200` 篇语料的预注册基准评测决定是否接入 `LightRAG` 可选适配器。
+4. **后续演进（v3.3–v3.4 — 学术表达精炼与代码级认识论闭环）**：v3.3 融合论文插图规范、学术句段润色、会议论文集引文格式与 `--advisory` 启发式检查；v3.4 将认识论防火墙从规则文本升级为可执行代码门禁（Layer-4 `Locator` + `Status` 硬检查、`#abstract` 深度检查、`EVIDENCE_FIREWALL_VIOLATION`、`polaris promote`），并补齐 `results[]` 数值漂移校验与 `.amc/runs.json` 标准库实验台账，同时冻结外围重型适配器扩张。详细进度见 `docs/DEVELOPMENT_STATUS.md`。

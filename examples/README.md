@@ -13,6 +13,7 @@ cd examples/fused-ring-organic-semiconductors
 python3 ../../skills/polaris-compose/scripts/polaris.py doctor --profile research --strict
 python3 ../../skills/polaris-compose/scripts/polaris.py verify-derivation docs/theory.md --exec-sidecar --strict
 python3 ../../skills/polaris-compose/scripts/polaris.py lint docs/ --strict --require-verified-citations --require-claim-audit --require-verified-derivations
+python3 ../../skills/polaris-compose/scripts/polaris.py graph --serve --open
 ```
 
 *(On native Windows PowerShell, use `python ..\..\skills\polaris-compose\scripts\polaris.py ...`, or run `polaris ...` directly after `pip install .`.)*

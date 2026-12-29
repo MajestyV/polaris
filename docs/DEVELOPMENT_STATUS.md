@@ -2,8 +2,8 @@
 
 > **Active Repository Root:** `~/.gemini/config/plugins/polaris` (GitHub target: `https://github.com/MajestyV/POLARIS`)  
 > **Legacy Predecessor (Frozen v2.x):** `MajestyV/academic-markdown-composer` (synced to cloud as read-only legacy fallback)  
-> **Last Updated:** 2026-12-26  
-> **Current Status:** `v3.0.0` pushed to `origin/main` (`c8dd9d6`); **v3.1/v3.2 adapters & falsifier harness + visual identity suite + public STEM demo + v3.3 Track C figure/writing/provenance/citation upgrades integrated & verified locally (`145/145 OK`)**
+> **Last Updated:** 2026-12-30  
+> **Current Status:** `v3.0.0` pushed to `origin/main` (`c8dd9d6`); **v3.1/v3.2 adapters & falsifier harness + visual identity suite + public STEM demo + v3.3 Track C craft + v3.4.0 P0–P2 executable epistemic firewall, `polaris promote`, numeric `results[]` drift binding & `.amc/runs.json` integrated & verified locally (`168/168 OK`)**
 
 This document is the single source of truth for development progress across
 sessions. When starting a new session directly inside the `POLARIS` workspace,
@@ -146,6 +146,23 @@ Delivered via `/gemini-grok-collab` Mode B (2-round blind debate → `CONVERGED`
   - Added 6 opt-in `--advisory` (`severity="warning"`, silent by default) checks: `WRITING_EMPTY_IMAGE_ALT`, `WRITING_CONSENSUS_WITHOUT_CITE` (with parenthesis- and `et al.`-aware sentence splitting), anchored-only `WRITING_FIGURE_REF_MISMATCH`, narrow multiline-comment-safe `WRITING_UNRESOLVED_TODO`, tight `WRITING_TABLE_PRECISION_DRIFT`, and `WRITING_APPENDIX_REF_UNRESOLVED`.
   - Verified against the pre-registered ≥12-document mixed STEM Corpus A (`0.0%` FP per rule, `<5%` gate passed), Corpus B (`100%` recall), POLARIS self-docs (`0` hits), fused-ring demo (`0` hits), and the real-world Latent Atomic Dynamics report (`0` hits).
 
+### Milestone F — v3.4.0 (P0–P2): Identity Sync, Stage-1 Host Contract, Executable Epistemic Firewall & Numeric Result Provenance
+
+Delivered from the third-party Gemini × Grok convergence audit (`CONVERGED`) plus high-effort Grok read-only reverse code review (all 6 High and 13 Medium findings resolved):
+
+- **P0 — External Identity Sync & Stage-1 Host Dependency Contract**:
+  - Synchronized version uniformly to `3.4.0` across `plugin.json`, `pyproject.toml`, `polaris_cli/__init__.py`, `assets/badges/version.svg`, `assets/overview-hero.svg`, and `README.md`.
+  - Updated `verify_citations.py` HTTP User-Agent to `polaris-research/3.4 (citation-verifier; stdlib)` and `cli.py` docstring while keeping `.amc/` paths and `amc.py` backward-compatible.
+  - Added structured `stage1_host_dependencies` reporting in `research_profile.py` and `doctor --profile research` clearly declaring Stage 1 literature search/PDF I/O as a host dependency without failing offline core `doctor --strict`.
+- **P1 — Executable Epistemic Firewall (D1 + D2 + D3) & `polaris promote`**:
+  - **D1 (`citations.py`)**: Hardened `--require-claim-audit` to require both `Locator` and `Status`/`Verdict` columns (`CLAIM_AUDIT_FAILED`), reject empty/placeholder locators and `unsupported` / `misattributed` / `not supported` / trailing-negation verdicts, handle escaped pipes `\|`, multi-ref `[1], [2]` cells, and Chinese headers, and warn on `provisional` (`CLAIM_AUDIT_PROVISIONAL`).
+  - **D2 (`citations.py`, `__init__.py`, `research_profile.py`)**: Compiled the epistemic firewall into offline governed `lint` (`EVIDENCE_FIREWALL_VIOLATION`): blocks advisory tokens (`synthesis:`, `note-graph:`, `graphify:`, `evidence:`, bare `ev-N`) in governed reference targets and Claim Audit locators (without false-positiving on paper titles containing `Evidence:`), fails closed if an existing `.amc/research/evidence.json` is unreadable/invalid, and blocks unverified governed DOIs/arXiv IDs (prefixed or bare) that appear only on `INFERRED`/`AMBIGUOUS`/`UNKNOWN` rows even without `--require-verified-citations` while allowing ledger-verified DOIs (`V4` negative control).
+  - **D3 (`research_profile.py`, `citations.py`, `cli.py`)**: Flags abstract-only locators (`#abstract`, `#section:abstract`, `Sec. Abstract`, bare `abstract`) with `LOCATOR_DEPTH_INSUFFICIENT` (failing `doctor --profile research --strict` unless honestly stamped `support: "provisional"`, and failing `lint --strict --require-claim-audit`). Upgraded demo `review.md`, `theory.md`, and `evidence.json` (`ev-5`, `ev-6`) honestly.
+  - **`polaris promote` (`promote.py`, `cli.py`)**: Fail-closed promotion bridge selecting only `EXTRACTED` entries with resolvable DOI/arXiv identifiers and explicit full-text locators, atomically buffering per-entry online upserts into `.amc/citations.json`, enforcing repository-root containment on `--ledger` and `--claim-audit-out`, and scaffolding Layer-4 Claim Audit Markdown rows + Springer Nature references.
+- **P2 — Numeric Result Provenance Binding (`results[]` Drift) & Stdlib Run Ledger (`.amc/runs.json`)**:
+  - Added pure-stdlib run ledger `runs.py` (`polaris.runs/v1`, `polaris record-run`, SHA-256 hashing, duplicate `id` rejection, repo-root containment, and `doctor` validation).
+  - Extended `contract.py` `_validate_results` backward-compatibly with optional `sha256`, `run_id`, `json_path` (UTF-8 BOM-safe, dotted/indexed/nested paths), `csv_column` + `csv_row`/`csv_where` (quoted commas & embedded newlines), `expected_value`/`value`, and absolute `tol` (default relative `1e-6` with `1e-9` floor), emitting `CONTRACT_RESULT_DRIFT` on any hash, ledger, extraction, or numeric mismatch.
+
 ---
 
 ## 2. Current Verification Baseline
@@ -161,7 +178,7 @@ python3 skills/polaris-compose/scripts/polaris.py lint examples/fused-ring-organ
 
 | Check | Verified Result |
 | --- | --- |
-| Unit test suite (`test_polaris_core.py` + `test_polaris_v3.py` + `test_polaris_v31_v32.py` + `test_polaris_v33.py`) | `145 / 145 OK` (0 skips; includes v3.3 reverse audit & pre-registered `<5%` FP falsifier) |
+| Unit test suite (`python3 -m unittest discover -s tests`, incl. `test_polaris_v34.py` 12 tests) | `168 / 168 OK` (0 skips; includes v3.3 `<5%` FP falsifier + v3.4 V1–V7/V10/V11 + Grok adversarial edge cases) |
 | Sibling `/gemini-grok-collab` bridge tests (`tests/test_bridge.py`) | `13 / 13 OK` (`-r` + `--add-dir` regression verified) |
 | Real PEP 517 wheel + non-editable install outside clone | Verified (`adapters.py`, `benchmark_v32.py`, `adapter status`, `eval-rag --help`, host layouts) |
 | Standalone copied `polaris-compose/` and `polaris-ideate/` full-tree strict lint | `PASS` (0 errors, 0 warnings; zero escaping `../../` links) |
@@ -223,15 +240,22 @@ python3 skills/polaris-compose/scripts/polaris.py lint examples/fused-ring-organ
   `examples/fused-ring-organic-semiconductors/` (9/9 live-verified Crossref/OpenAlex
   DOIs, OTDV L2 `falsify-pass` with independent FD checks + negative control,
   and pure-stdlib `amc-spec` kernel).
+- [x] Ship pure-stdlib interactive epistemic provenance constellation CLI
+  (`polaris graph`: `amc_mdspec/graph.py` + `amc_mdspec/graph_ui.py`, `polaris.graph/v1`
+  IR, zero-CDN offline single-file HTML with 3-lane constrained layout & XSS
+  hardening, loopback-only `127.0.0.1` `--serve` live hot-swap with torn-JSON
+  recovery, `--check` firewall invariant gate, `.github/workflows/pages.yml`
+  auto-deploy on push without committing HTML bloat, and `tests/test_polaris_graph.py`).
 
-### Pending External Environment & Release Ops
+- [x] **v3.4.0 P0–P2 Closure**: Synced version manifests/badges/README to `3.4.0` + `polaris-research/3.4` User-Agent + Stage-1 host dependency contract (`V10`), compiled executable D1/D2/D3 epistemic firewall + `polaris promote` (`V1`–`V6`), and added `results[]` numeric/hash drift binding + `.amc/runs.json` stdlib run ledger (`V7`).
 
+### Pending Next Phase (P3–P5) & External Ops
+
+- [ ] **P3–P5 Submission Delivery & Cross-File Polish**: Venue-neutral `export-tex --body-only` (`natbib` vs `numbered` + `abstract.txt`), `.amc/review/rebuttal.json` reviewer-response worksheet, and scoped `lint docs/ --cross-file` (keeping `adapters.py` and `benchmark_v32.py` frozen).
 - [ ] **Live `>=200`-Paper External Benchmark Execution (Requires External Corpus & Installed Backends)**:
   Once a frozen `>=200`-paper shared-MinerU Markdown corpus and local
   `LightRAG` (`HOST=127.0.0.1` + `LIGHTRAG_API_KEY`) + `paper-qa` + `graphify`
   installations are mounted, run `polaris eval-rag --manifest ... --baseline ...
   --candidate ... --strict` to render the empirical Go/No-Go decision on adding
   a LightRAG adapter.
-- [ ] **Release Cut (`v3.1.0` / `v3.2.0`)**: Bump `version` in `plugin.json`,
-  `pyproject.toml`, and `assets/badges/version.svg`, tag, and publish release
-  notes after visual/content post-push refinement.
+- [ ] **Release Cut (`v3.4.0`)**: Commit, tag `v3.4.0`, and publish release notes on GitHub when requested.

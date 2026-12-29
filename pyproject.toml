@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "polaris-research"
-version = "3.0.0"
+version = "3.4.0"
 description = "POLARIS: Provenance-Oriented Literature, Argument, Research, Ideation & Synthesis — zero-dependency scientific research skill & Antigravity plugin suite."
 readme = "README.md"
 requires-python = ">=3.10"

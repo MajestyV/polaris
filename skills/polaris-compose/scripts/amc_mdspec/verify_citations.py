@@ -44,7 +44,7 @@ _ATOM_NS = {
     "atom": "http://www.w3.org/2005/Atom",
     "arxiv": "http://arxiv.org/schemas/atom",
 }
-_USER_AGENT = "academic-markdown-composer/2.0 (citation-verifier; stdlib)"
+_USER_AGENT = "polaris-research/3.4 (citation-verifier; stdlib)"
 
 
 @dataclass(frozen=True)

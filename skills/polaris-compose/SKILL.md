@@ -41,7 +41,7 @@ two modes remain genuinely ambiguous after reading the prompt.
 | Paper or report draft, method triad, results tables | `manuscript` | [manuscript.md](./references/manuscript.md) |
 | Figure, diagram, plot, or table authoring | `figures` / `tables` | [authoring-figures.md](./references/authoring-figures.md) |
 | Adversarial audit, unified claim-strength, failure modes | `review` | [review.md](./references/review.md) |
-| Lint, verify, scaffold, doctor, fix, export, research-init | `cli` | this file, then [polaris.py](./scripts/polaris.py) |
+| Lint, verify, promote, record-run, scaffold, doctor, fix, export, research-init | `cli` | this file, then [polaris.py](./scripts/polaris.py) |
 | Optional adapters, note-graph, LightRAG falsifier | `adapter` / `eval-rag` | [adapters-guide.md](./references/adapters-guide.md) |
 
 The optional second hop is [domain-fluency.md](./references/domain-fluency.md).
@@ -101,9 +101,9 @@ Plain text (non-MD):  （FirstAuthor，et al. Year） / (FirstAuthor, et al. Yea
 | --- | --- |
 | `THEORY_CONVENTIONS_MISSING`, `THEORY_EXECUTABLE_AUTHORITY`, OTDV derivation spine | [derivation-spine.md](./references/derivation-spine.md) |
 | Domain conventions, traps, hardware/EDA checks | [domain-fluency.md](./references/domain-fluency.md) |
-| `TIER_UNDECLARED`, `SPEC_FIELD_MISSING`, `CONTRACT_*`, `SPEC_SIGNS_EMPTY`, `INVALID_TIER`, `DUPLICATE_SPEC_FENCE`, `MERMAID_UNQUOTED_PAREN` | [code-tracking-spec.md](./references/code-tracking-spec.md) |
+| `TIER_UNDECLARED`, `SPEC_FIELD_MISSING`, `CONTRACT_*` (including `CONTRACT_RESULT_DRIFT`), `INVALID_RUN_LEDGER`, `SPEC_SIGNS_EMPTY`, `INVALID_TIER`, `DUPLICATE_SPEC_FENCE`, `MERMAID_UNQUOTED_PAREN` | [code-tracking-spec.md](./references/code-tracking-spec.md) |
 | `MATH_IN_HEADING`, `BOLD_WRAPPING_MATH`, `NON_ASCII_MATH`, `UNWHITELISTED_KATEX_CMD`, `BARE_VERT`, `NO_BLANK_BEFORE_DISPLAY`, `TAG_INSIDE_BOXED`, `RED_BOX_MISSING_BLACK_TEXT`, `MATH_THEME_UNSAFE_COLOR`, `BROKEN_EQ_REF` | [authoring-katex.md](./references/authoring-katex.md) |
-| `CITATION_DEBT`, `REF_*`, `DOI_MISMATCH`, `ARXIV_MISMATCH`, `BROKEN_REF_JUMP`, `INTEXT_SUB_SUP_FORBIDDEN`, `INTEXT_ETAL_STYLE`, `INTEXT_AUTHOR_MISMATCH`, `INTEXT_YEAR_MISMATCH`, `CITATION_UNVERIFIED`, `CITATION_METADATA_MISMATCH`, `CITATION_RETRACTED`, `CLAIM_AUDIT_MISSING`, `DUPLICATE_REF_IDENTIFIER`, `DUPLICATE_WORK` | [authoring-citations.md](./references/authoring-citations.md) |
+| `CITATION_DEBT`, `REF_*`, `DOI_MISMATCH`, `ARXIV_MISMATCH`, `BROKEN_REF_JUMP`, `INTEXT_SUB_SUP_FORBIDDEN`, `INTEXT_ETAL_STYLE`, `INTEXT_AUTHOR_MISMATCH`, `INTEXT_YEAR_MISMATCH`, `CITATION_UNVERIFIED`, `CITATION_METADATA_MISMATCH`, `CITATION_RETRACTED`, `CLAIM_AUDIT_MISSING`, `CLAIM_AUDIT_FAILED`, `CLAIM_AUDIT_PROVISIONAL`, `LOCATOR_DEPTH_INSUFFICIENT`, `EVIDENCE_FIREWALL_VIOLATION`, `DUPLICATE_REF_IDENTIFIER`, `DUPLICATE_WORK` | [authoring-citations.md](./references/authoring-citations.md) |
 | Figure and table authoring, visual provenance, `CONTRACT_MISSING_ARTIFACT_SOURCE`, `WRITING_EMPTY_IMAGE_ALT`, `WRITING_TABLE_PRECISION_DRIFT` | [authoring-figures.md](./references/authoring-figures.md) |
 | Story tension, source depth, audience contract, 12 story diagnostics | [story-framing.md](./references/story-framing.md) |
 | `WRITING_*`, manuscript structure, figure-as-argument | [manuscript.md](./references/manuscript.md) |
@@ -122,6 +122,8 @@ backward-compatible `scripts/amc.py`) support every subcommand below:
 # macOS / native Linux / WSL2 (standalone or installed)
 python3 scripts/polaris.py doctor --strict
 python3 scripts/polaris.py doctor --profile research
+python3 scripts/polaris.py promote --json
+python3 scripts/polaris.py record-run --id table1-s42 --path logs/table1.json --command "python3 eval.py --seed 42" --seed 42 --split test
 python3 scripts/polaris.py adapter status --json
 python3 scripts/polaris.py verify-citations path/to/doc.md --online --strict
 python3 scripts/polaris.py verify-derivation path/to/theory.md --exec-sidecar --strict

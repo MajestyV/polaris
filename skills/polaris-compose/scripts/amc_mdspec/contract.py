@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import ast
+import csv
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
 
 from . import Finding
 from .lex import LexedDoc
+from .runs import find_run_record, is_valid_sha256, load_run_ledger, sha256_file
 
 VALID_TIERS: frozenset[str] = frozenset({"note", "index", "theory", "spec", "manuscript", "archive"})
 EXPECTED_SCHEMA = "amc.spec/v1"
@@ -604,6 +607,140 @@ def _validate_artifacts(
                 )
 
 
+_JSON_PATH_TOKEN_RE = re.compile(r"([^\.\[\]]+)|\[(\d+)\]")
+
+
+def _extract_json_path(data: Any, expr: str) -> tuple[bool, Any, str | None]:
+    """Traverse a dotted/indexed JSON path such as `metrics.mae` or `rows[0].acc`."""
+    cleaned = expr.strip()
+    if cleaned.startswith("$."):
+        cleaned = cleaned[2:]
+    elif cleaned.startswith("$"):
+        cleaned = cleaned[1:]
+    if not cleaned:
+        return False, None, "empty json_path"
+
+    pos = 0
+    tokens: list[str | int] = []
+    while pos < len(cleaned):
+        if cleaned[pos] == ".":
+            pos += 1
+            if pos >= len(cleaned):
+                return False, None, f"trailing dot in json_path `{expr}`"
+            continue
+        match = _JSON_PATH_TOKEN_RE.match(cleaned, pos)
+        if not match:
+            return False, None, f"invalid json_path syntax near `{cleaned[pos:]}` in `{expr}`"
+        if match.group(1) is not None:
+            tokens.append(match.group(1))
+        else:
+            tokens.append(int(match.group(2)))
+        pos = match.end()
+
+    cur = data
+    for tok in tokens:
+        if isinstance(tok, str):
+            if not isinstance(cur, dict) or tok not in cur:
+                return False, None, f"key `{tok}` not found along `{expr}`"
+            cur = cur[tok]
+        else:
+            if not isinstance(cur, list) or tok < 0 or tok >= len(cur):
+                return False, None, f"index [{tok}] out of bounds along `{expr}`"
+            cur = cur[tok]
+    return True, cur, None
+
+
+def _split_csv_where_clauses(expr: str) -> list[str]:
+    """Split comma-separated `k=v` clauses while respecting single/double quoted values."""
+    clauses: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    escaped = False
+    for ch in expr:
+        if escaped:
+            buf.append(ch)
+            escaped = False
+            continue
+        if ch == "\\" and quote == '"':
+            escaped = True
+            continue
+        if quote is not None:
+            if ch == quote:
+                quote = None
+            else:
+                buf.append(ch)
+            continue
+        if ch in ('"', "'"):
+            quote = ch
+            continue
+        if ch == ",":
+            clauses.append("".join(buf))
+            buf = []
+            continue
+        buf.append(ch)
+    if quote is not None:
+        raise ValueError(f"unclosed quote in csv_where `{expr}`")
+    clauses.append("".join(buf))
+    return clauses
+
+
+def _extract_csv_cell(
+    target: Path,
+    *,
+    column: str,
+    csv_row: Any = None,
+    csv_where: Any = None,
+) -> tuple[bool, Any, str | None]:
+    """Extract a cell value from a CSV/TSV file by column plus row index or filter."""
+    delimiter = "\t" if target.suffix.lower() == ".tsv" else ","
+    try:
+        with target.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle, delimiter=delimiter)
+            fieldnames = list(reader.fieldnames or [])
+            rows = list(reader)
+    except (OSError, UnicodeDecodeError, csv.Error) as exc:
+        return False, None, f"could not read CSV `{target.name}`: {exc}"
+    if column not in fieldnames:
+        return False, None, f"CSV column `{column}` not found (available: {fieldnames})"
+    if not rows:
+        return False, None, f"CSV `{target.name}` contains no data rows"
+
+    if csv_where is not None:
+        filters: dict[str, str] = {}
+        if isinstance(csv_where, dict) and csv_where:
+            filters = {str(k).strip(): str(v).strip() for k, v in csv_where.items()}
+        elif isinstance(csv_where, str) and "=" in csv_where:
+            try:
+                clauses = _split_csv_where_clauses(csv_where)
+            except ValueError as exc:
+                return False, None, str(exc)
+            for part in clauses:
+                if "=" not in part:
+                    return False, None, f"invalid `csv_where` clause `{part}`"
+                k, v = part.split("=", 1)
+                filters[k.strip()] = v.strip()
+        else:
+            return False, None, "`csv_where` must be a `col=val` string or non-empty mapping"
+        missing_filter_cols = [k for k in filters if k not in fieldnames]
+        if missing_filter_cols:
+            return False, None, f"`csv_where` columns missing from CSV: {missing_filter_cols}"
+        matched = [
+            row
+            for row in rows
+            if all(str(row.get(k, "")).strip() == v for k, v in filters.items())
+        ]
+        if len(matched) != 1:
+            return False, None, f"`csv_where` matched {len(matched)} rows (expected exactly 1)"
+        return True, matched[0].get(column), None
+
+    row_idx = 0 if csv_row is None else csv_row
+    if isinstance(row_idx, bool) or not isinstance(row_idx, int) or row_idx < 0:
+        return False, None, f"`csv_row` must be a non-negative integer; got {row_idx!r}"
+    if row_idx >= len(rows):
+        return False, None, f"`csv_row` {row_idx} out of bounds for {len(rows)} CSV rows"
+    return True, rows[row_idx].get(column), None
+
+
 def _validate_results(
     obj: dict[str, Any],
     *,
@@ -626,6 +763,21 @@ def _validate_results(
             )
         )
         return
+
+    run_ledger: dict[str, Any] | None = None
+    run_ledger_loaded = False
+    sha_cache: dict[Path, str] = {}
+
+    def _get_sha(file_path: Path) -> tuple[str | None, str | None]:
+        cached = sha_cache.get(file_path)
+        if cached is None:
+            try:
+                cached = sha256_file(file_path)
+            except OSError as exc:
+                return None, str(exc)
+            sha_cache[file_path] = cached
+        return cached, None
+
     for idx, entry in enumerate(results):
         if (
             not isinstance(entry, dict)
@@ -648,6 +800,7 @@ def _validate_results(
                 )
             )
             continue
+        res_id = str(entry["id"]).strip()
         path_str = str(entry["path"]).strip()
         target = _resolve_inside_root(resolved_root, path_str)
         if target is None or not target.is_file():
@@ -660,6 +813,309 @@ def _validate_results(
                     message=f"Result path `{path_str}` does not resolve to a file inside repository root.",
                 )
             )
+            continue
+
+        # Optional SHA-256 digest binding
+        expected_sha = entry.get("sha256")
+        if expected_sha is not None:
+            if not is_valid_sha256(expected_sha):
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=f"`results[{idx}].sha256` (`{res_id}`) must be a 64-character hex digest.",
+                    )
+                )
+            else:
+                actual_sha, sha_err = _get_sha(target)
+                if sha_err is not None or actual_sha is None:
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="CONTRACT_RESULT_DRIFT",
+                            message=f"Result `{res_id}` (`{path_str}`) could not be hashed ({sha_err}).",
+                        )
+                    )
+                elif actual_sha != str(expected_sha).strip().lower():
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="CONTRACT_RESULT_DRIFT",
+                            message=(
+                                f"Result `{res_id}` (`{path_str}`) SHA-256 digest drifted: "
+                                f"declared `{str(expected_sha).strip().lower()[:12]}...`, "
+                                f"actual `{actual_sha[:12]}...`."
+                            ),
+                        )
+                    )
+
+        # Optional run-ledger (`run_id`) binding against `.amc/runs.json`
+        run_id = entry.get("run_id")
+        if run_id is not None:
+            if not isinstance(run_id, str) or not run_id.strip():
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=f"`results[{idx}].run_id` (`{res_id}`) must be a non-empty string.",
+                    )
+                )
+            else:
+                if not run_ledger_loaded:
+                    run_ledger, run_ledger_findings = load_run_ledger(resolved_root)
+                    findings.extend(run_ledger_findings)
+                    run_ledger_loaded = True
+                run_rec = find_run_record(run_ledger, run_id.strip())
+                if run_rec is None:
+                    findings.append(
+                        Finding(
+                            file=rel_path,
+                            line=line_no,
+                            severity="error",
+                            rule_id="CONTRACT_RESULT_DRIFT",
+                            message=(
+                                f"Result `{res_id}` references `run_id` `{run_id.strip()}`, "
+                                "which is missing from `.amc/runs.json`."
+                            ),
+                        )
+                    )
+                else:
+                    rec_target = _resolve_inside_root(resolved_root, str(run_rec["path"]))
+                    actual_sha, sha_err = _get_sha(target)
+                    rec_sha = str(run_rec["sha256"]).strip().lower()
+                    if sha_err is not None or actual_sha is None:
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=line_no,
+                                severity="error",
+                                rule_id="CONTRACT_RESULT_DRIFT",
+                                message=f"Result `{res_id}` (`{path_str}`) could not be hashed ({sha_err}).",
+                            )
+                        )
+                    elif rec_target != target:
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=line_no,
+                                severity="error",
+                                rule_id="CONTRACT_RESULT_DRIFT",
+                                message=(
+                                    f"Result `{res_id}` path `{path_str}` disagrees with "
+                                    f"run ledger `{run_id.strip()}` path `{run_rec['path']}`."
+                                ),
+                            )
+                        )
+                    elif actual_sha != rec_sha:
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=line_no,
+                                severity="error",
+                                rule_id="CONTRACT_RESULT_DRIFT",
+                                message=(
+                                    f"Result `{res_id}` (`{path_str}`) file content drifted from "
+                                    f"recorded run `{run_id.strip()}` SHA-256 `{rec_sha[:12]}...`."
+                                ),
+                            )
+                        )
+                    elif is_valid_sha256(expected_sha) and str(expected_sha).strip().lower() != rec_sha:
+                        findings.append(
+                            Finding(
+                                file=rel_path,
+                                line=line_no,
+                                severity="error",
+                                rule_id="CONTRACT_RESULT_DRIFT",
+                                message=(
+                                    f"Result `{res_id}` declared `sha256` disagrees with "
+                                    f"run ledger `{run_id.strip()}` digest."
+                                ),
+                            )
+                        )
+
+        # Optional JSON/CSV numeric metric drift binding
+        json_path = entry.get("json_path")
+        csv_column = entry.get("csv_column")
+        has_expected = ("expected_value" in entry and entry["expected_value"] is not None) or (
+            "value" in entry and entry["value"] is not None
+        )
+        expected_raw = entry.get("expected_value") if "expected_value" in entry else entry.get("value")
+
+        if json_path is not None and csv_column is not None:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="SPEC_FIELD_MISSING",
+                    message=f"`results[{idx}]` (`{res_id}`) cannot specify both `json_path` and `csv_column`.",
+                )
+            )
+            continue
+
+        if has_expected and json_path is None and csv_column is None:
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="SPEC_FIELD_MISSING",
+                    message=(
+                        f"`results[{idx}]` (`{res_id}`) declares `expected_value` without "
+                        "`json_path` or `csv_column`."
+                    ),
+                )
+            )
+            continue
+
+        if json_path is None and csv_column is None:
+            continue
+
+        tol_val: float | None = None
+        if "tol" in entry and entry["tol"] is not None:
+            raw_tol = entry["tol"]
+            if isinstance(raw_tol, bool) or not isinstance(raw_tol, (int, float)) or not math.isfinite(float(raw_tol)) or float(raw_tol) < 0.0:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=f"`results[{idx}].tol` (`{res_id}`) must be a finite non-negative number.",
+                    )
+                )
+                continue
+            tol_val = float(raw_tol)
+
+        expected_num: float | None = None
+        if has_expected:
+            expected_num = _parse_numeric_value(expected_raw)
+            if expected_num is None or not math.isfinite(expected_num):
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=f"`results[{idx}].expected_value` (`{res_id}`) must be a finite number.",
+                    )
+                )
+                continue
+
+        selector_label = ""
+        extracted_raw: Any = None
+        if json_path is not None:
+            if not isinstance(json_path, str) or not json_path.strip():
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=f"`results[{idx}].json_path` (`{res_id}`) must be a non-empty string.",
+                    )
+                )
+                continue
+            selector_label = f"json_path `{json_path.strip()}`"
+            try:
+                loaded_json = json.loads(target.read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="CONTRACT_RESULT_DRIFT",
+                        message=f"Result `{res_id}` (`{path_str}`) is not valid UTF-8 JSON ({exc}).",
+                    )
+                )
+                continue
+            found, extracted_raw, err_msg = _extract_json_path(loaded_json, json_path.strip())
+            if not found:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="CONTRACT_RESULT_DRIFT",
+                        message=f"Result `{res_id}` (`{path_str}`) failed extraction at {selector_label}: {err_msg}.",
+                    )
+                )
+                continue
+        else:
+            if not isinstance(csv_column, str) or not csv_column.strip():
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="SPEC_FIELD_MISSING",
+                        message=f"`results[{idx}].csv_column` (`{res_id}`) must be a non-empty string.",
+                    )
+                )
+                continue
+            selector_label = f"csv_column `{csv_column.strip()}`"
+            found, extracted_raw, err_msg = _extract_csv_cell(
+                target,
+                column=csv_column.strip(),
+                csv_row=entry.get("csv_row"),
+                csv_where=entry.get("csv_where"),
+            )
+            if not found:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="CONTRACT_RESULT_DRIFT",
+                        message=f"Result `{res_id}` (`{path_str}`) failed extraction at {selector_label}: {err_msg}.",
+                    )
+                )
+                continue
+
+        actual_num = _parse_numeric_value(extracted_raw)
+        if actual_num is None or not math.isfinite(actual_num):
+            findings.append(
+                Finding(
+                    file=rel_path,
+                    line=line_no,
+                    severity="error",
+                    rule_id="CONTRACT_RESULT_DRIFT",
+                    message=(
+                        f"Result `{res_id}` (`{path_str}`) at {selector_label} resolved to "
+                        f"non-numeric value {extracted_raw!r}."
+                    ),
+                )
+            )
+            continue
+
+        if expected_num is not None:
+            drifted = (
+                abs(actual_num - expected_num) > tol_val
+                if tol_val is not None
+                else _numeric_disagrees(actual_num, expected_num)
+            )
+            if drifted:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=line_no,
+                        severity="error",
+                        rule_id="CONTRACT_RESULT_DRIFT",
+                        message=(
+                            f"Result `{res_id}` (`{path_str}` at {selector_label}) numeric drift: "
+                            f"expected {expected_num:g}, actual {actual_num:g}."
+                        ),
+                    )
+                )
 
 
 def _validate_manuscript_fields(

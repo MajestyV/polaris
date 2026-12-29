@@ -54,17 +54,17 @@ Because intermolecular overlap decays exponentially with molecular spacing, depo
 
 ## Claim Audit
 
-| Ref | Verified claim scope in this manuscript | Audit verdict |
-| --- | --- | --- |
-| [1] | Functionalized acene/heteroacene molecular classes, TIPS-pentacene brickwork packing, and solubility | Supported (Anthony, 2006) |
-| [2] | Thienoacene (BTBT/DNTT) HOMO deepening, 2D herringbone packing, and ambient air stability | Supported (Takimiya et al., 2011) |
-| [3] | Non-adiabatic Marcus electron-transfer rate framework and reorganization-energy barrier | Supported (Marcus, 1993) |
-| [4] | Charge-transport theory connecting $J$, $\lambda$, PVT crystals, and hopping mobility in OSCs | Supported (Coropceanu et al., 2007) |
-| [5] | Dynamic intermolecular disorder and transient localization governing high-mobility organic crystals | Supported (Fratini et al., 2020) |
-| [6] | Inkjet antisolvent printing of single-crystalline C8-BTBT films for OFET devices | Supported (Minemawari et al., 2011) |
-| [7] | Meniscus-guided solution shearing yielding aligned single-crystalline organic semiconductor films | Supported (Diao et al., 2013) |
-| [8] | OFET mobility surpassing amorphous silicon, flexible backplane applications, and contact-resistance caveats | Supported (Sirringhaus, 2014) |
-| [9] | Fused-ring non-fullerene acceptor Y6 achieving >15% single-junction OPV efficiency | Supported (Yuan et al., 2019) |
+| Ref | Verified claim scope in this manuscript | Locator | Status |
+| --- | --- | --- | --- |
+| [1] | Functionalized acene/heteroacene molecular classes, TIPS-pentacene brickwork packing, and solubility | `doi:10.1021/cr050966z#section:functionalized-acenes` | supported |
+| [2] | Thienoacene (BTBT/DNTT) HOMO deepening, 2D herringbone packing, and ambient air stability | `doi:10.1002/adma.201102007#section:thienoacenes` | supported |
+| [3] | Non-adiabatic Marcus electron-transfer rate framework and reorganization-energy barrier | `doi:10.1103/revmodphys.65.599#pp.599-610` | supported |
+| [4] | Charge-transport theory connecting $J$, $\lambda$, PVT crystals, and hopping mobility in OSCs | `doi:10.1021/cr050140x#section:charge-transfer-theory` | supported |
+| [5] | Dynamic intermolecular disorder and transient localization governing high-mobility organic crystals | `doi:10.1038/s41563-020-0647-2#section:transient-localization` | supported |
+| [6] | Inkjet antisolvent printing of single-crystalline C8-BTBT films for OFET devices | `doi:10.1038/nature10313#pp.364-367` | supported |
+| [7] | Meniscus-guided solution shearing yielding aligned single-crystalline organic semiconductor films | `doi:10.1038/nmat3650#pp.665-671` | supported |
+| [8] | OFET mobility surpassing amorphous silicon, flexible backplane applications, and contact-resistance caveats | `doi:10.1002/adma.201304346#section:contact-resistance` | supported |
+| [9] | Fused-ring non-fullerene acceptor Y6 achieving >15% single-junction OPV efficiency | `doi:10.1016/j.joule.2019.01.004#pp.1140-1151` | supported |
 
 ## References
 

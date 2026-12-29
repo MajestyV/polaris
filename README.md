@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="./plugin.json"><img src="./assets/badges/version.svg" alt="POLARIS v3.0.0" height="24"></a>
+  <a href="./plugin.json"><img src="./assets/badges/version.svg" alt="POLARIS v3.4.0" height="24"></a>
   <a href="./LICENSE"><img src="./assets/badges/license.svg" alt="License: MIT" height="24"></a>
   <a href="#one-step-installation-windows--macos--linux--wsl2"><img src="./assets/badges/python.svg" alt="Python >=3.10 stdlib" height="24"></a>
   <a href="#epistemic-provenance--core-capabilities"><img src="./assets/badges/deps.svg" alt="Dependencies: Zero" height="24"></a>
@@ -81,40 +81,56 @@ identifiers, full-text locators, falsified derivations, and calibrated claims).
 ## Epistemic Provenance & Core Capabilities
 
 <p align="center">
-  <img src="./assets/provenance-constellation.svg" alt="Figure 2: Real POLARIS epistemic provenance constellation generated from examples/fused-ring-organic-semiconductors/, tracing EXTRACTED, INFERRED, AMBIGUOUS, and UNKNOWN nodes across the fail-closed gate into 9/9 verified DOIs, OTDV L2 falsify-pass Marcus Eq. (2), and governed docs." width="100%">
+  <a href="https://majestyv.github.io/POLARIS/"><img src="./assets/provenance-constellation.svg" alt="Figure 2: Real POLARIS epistemic provenance constellation generated from examples/fused-ring-organic-semiconductors/, tracing EXTRACTED, INFERRED, AMBIGUOUS, and UNKNOWN nodes across the fail-closed gate into 9/9 verified DOIs, OTDV L2 falsify-pass Marcus Eq. (2), and governed docs." width="100%"></a>
 </p>
 
 <p align="center">
-  <em>Figure 2: Data-driven epistemic provenance constellation generated directly from the reproducible public STEM demo <a href="./examples/fused-ring-organic-semiconductors/"><code>examples/fused-ring-organic-semiconductors/</code></a> (9/9 live-verified DOIs, OTDV L2 <code>falsify-pass</code> with negative control, <code>amc-spec</code> stdlib kernel, and all four tags <code>EXTRACTED</code> / <code>INFERRED</code> / <code>AMBIGUOUS</code> / <code>UNKNOWN</code>).</em>
+  <em>Figure 2: Data-driven epistemic provenance constellation generated directly from <a href="./examples/fused-ring-organic-semiconductors/"><code>examples/fused-ring-organic-semiconductors/</code></a> (9/9 live-verified DOIs, OTDV L2 <code>falsify-pass</code>, <code>amc-spec</code> stdlib kernel, and all four tags <code>EXTRACTED</code> / <code>INFERRED</code> / <code>AMBIGUOUS</code> / <code>UNKNOWN</code>).<br>
+  <strong>Interactive Explorer:</strong> <a href="https://majestyv.github.io/POLARIS/">Open Live Constellation (GitHub Pages, auto-rebuilt on push)</a> &nbsp;·&nbsp; Local live hot-swap: <code>polaris graph examples/fused-ring-organic-semiconductors --serve</code></em>
 </p>
 
-- **Zero-Hallucination Citation Stack**: In-text parenthetical jumps
-  `（[FirstAuthor，et al. Year](#ref-X)）` / `([FirstAuthor, et al. Year](#ref-X))`
-  (no `<sup>`/`<sub>`, ASCII `;` separator), clickable Springer Nature
+- **Zero-Hallucination Citation Stack & Executable Epistemic Firewall**:
+  In-text parenthetical jumps `（[FirstAuthor，et al. Year](#ref-X)）` /
+  `([FirstAuthor, et al. Year](#ref-X))` (no `<sup>`/`<sub>`, ASCII `;`
+  separator), clickable Springer Nature journal and conference proceedings
   references (`--format md` and `--format text`), offline `.amc/citations.json`
-  ledger, live Crossref / OpenAlex / arXiv verification, and Layer-4 entailment
-  auditing.
+  ledger, live Crossref / OpenAlex / arXiv verification, hardened Layer-4
+  Claim Audit enforcement (`Locator` + `Status` required; `CLAIM_AUDIT_FAILED`,
+  `LOCATOR_DEPTH_INSUFFICIENT`), executable firewall against advisory tokens or
+  unverified `INFERRED`/`AMBIGUOUS`/`UNKNOWN` leakage
+  (`EVIDENCE_FIREWALL_VIOLATION`), and `polaris promote` to verify eligible
+  `EXTRACTED` full-text entries into `.amc/citations.json` and scaffold Claim
+  Audit rows.
 - **Red-Bordered Black-Text Core Equations**: Highlights key governing
   equations with `{\color{#e53935}\boxed{\color{black} ...}} \tag{N}` (checked
   by `RED_BOX_MISSING_BLACK_TEXT`, `TAG_INSIDE_BOXED`, and
   `MATH_THEME_UNSAFE_COLOR`, and auto-upgradable via `polaris fix --write`).
-- **OTDV Derivation Verification**: Machine-checked DAG (`L0` structure, `L1`
-  dimensional/taint audit, `L2` isolated numeric falsification + executable
-  sidecars in `.amc/derivations.json`).
-- **Unified Claim-Strength Matrix**: Maps narrative framing and adversarial
-  review onto one canonical scale—5 evidential verb levels (`observes/suggests`
-  -> `causes/proves`) x 3 orthogonal qualifiers (`Mechanism`, `Generality`,
-  `Application`).
-- **Fail-Closed Optional Research Adapters & LightRAG Falsifier**: Pure-stdlib
-  `polaris adapter` wrappers (`status`, `parse-escalate` for MinerU with
-  `--allow-remote`, `scansci-queue` locked to `legal_only` + `--confirm`,
-  `contracrow` for claim-conditioned PaperQA, `code-graph` for 0-LLM Graphify
-  advisory AST, and `note-graph` for curated Markdown only) write strictly to
-  `.amc/research/` (`evidence.json` / `download-queue.json`) and never touch
-  `.amc/citations.json` or `## References`. External `LightRAG` stays gated
-  behind the pre-registered `>=200`-paper `polaris eval-rag` falsifier. Core
-  `polaris doctor --strict` and `polaris lint --strict` stay 100% green offline
-  with zero external tools.
+- **OTDV Derivation Verification & Numeric Result Provenance Binding**:
+  Machine-checked DAG (`L0` structure, `L1` dimensional/taint audit, `L2`
+  isolated numeric falsification + executable sidecars in
+  `.amc/derivations.json`), paired with `amc-spec` `results[]` drift auditing
+  (`sha256`, `json_path`/`csv_column`, `expected_value`, `tol`, `run_id` ->
+  `CONTRACT_RESULT_DRIFT`) and a lightweight pure-stdlib run ledger
+  (`.amc/runs.json` via `polaris record-run`).
+- **Unified Claim-Strength Matrix & Manuscript Polish**: Maps narrative framing
+  and adversarial review onto one canonical scale—5 evidential verb levels
+  (`observes/suggests` -> `causes/proves`) x 3 orthogonal qualifiers
+  (`Mechanism`, `Generality`, `Application`)—complemented by opt-in
+  `--advisory` manuscript writing, table precision, and figure hygiene audits.
+- **Stage-1 Host Dependency Contract & Fail-Closed Optional Adapters**: Stage 1
+  literature search and full-text PDF acquisition rely on **host literature
+  skills** (such as Antigravity's `scientific-literature` suite or
+  user-supplied retrieval tools) rather than bundling a PDF/search stack into
+  POLARIS's MIT core. `polaris doctor --profile research` transparently reports
+  host literature-skill readiness without failing offline core `doctor --strict`
+  or `lint --strict`. Pure-stdlib `polaris adapter` wrappers (`status`,
+  `parse-escalate` for MinerU with `--allow-remote`, `scansci-queue` locked to
+  `legal_only` + `--confirm`, `contracrow` for claim-conditioned PaperQA,
+  `code-graph` for 0-LLM Graphify advisory AST, and `note-graph` for curated
+  Markdown only) remain frozen and write strictly to `.amc/research/`
+  (`evidence.json` / `download-queue.json`), never `.amc/citations.json` or
+  `## References`. External `LightRAG` stays gated behind the pre-registered
+  `>=200`-paper `polaris eval-rag` falsifier.
 
 ### Reproducible Public STEM Demo
 
@@ -139,6 +155,10 @@ cd examples/fused-ring-organic-semiconductors
 python3 ../../skills/polaris-compose/scripts/polaris.py doctor --profile research --strict
 python3 ../../skills/polaris-compose/scripts/polaris.py verify-derivation docs/theory.md --exec-sidecar --strict
 python3 ../../skills/polaris-compose/scripts/polaris.py lint docs/ --strict --require-verified-citations --require-claim-audit --require-verified-derivations
+
+# Interactive Epistemic Constellation: live local hot-swap (127.0.0.1, ~0.5-1s refresh) or single-file offline export
+python3 ../../skills/polaris-compose/scripts/polaris.py graph --serve --open
+python3 ../../skills/polaris-compose/scripts/polaris.py graph --out graph.html --check
 ```
 
 *(On native Windows PowerShell, replace `python3 ../../...` with `python ..\..\skills\polaris-compose\scripts\polaris.py ...`, or invoke `polaris ...` directly after `pip install .`.)*
@@ -189,8 +209,13 @@ polaris doctor --strict
 polaris doctor --profile research
 polaris adapter status --json
 
-# Scaffold project-local .amc/research/ workspace
+# Scaffold project-local .amc/research/ workspace and promote verified EXTRACTED evidence
 polaris research-init --topic "Fused-Ring Organic Semiconductors"
+polaris promote --json                                       # offline dry-run preview + Claim Audit scaffold
+polaris promote --online --json                              # verify eligible EXTRACTED DOI/arXiv entries into .amc/citations.json
+
+# Record experiment outputs into the stdlib run ledger (.amc/runs.json) for results[] drift checks
+polaris record-run --id table1-s42 --path logs/table1.json --command "python3 eval.py --seed 42" --seed 42 --split test
 
 # Optional fail-closed adapter wrappers (dry-run planning / human-gated queue)
 polaris adapter parse-escalate paper.pdf --reason dense-math --json
@@ -211,6 +236,10 @@ polaris verify-derivation docs/theory.md --exec-sidecar --strict
 # Strict offline lint & mechanical auto-fix
 polaris lint docs/ --strict --require-verified-citations --require-claim-audit --require-verified-derivations
 polaris fix docs/theory.md --write
+
+# Interactive Epistemic Provenance Constellation (zero-CDN single-file export or live 127.0.0.1 hot-swap)
+polaris graph --out graph.html --check
+polaris graph --serve --open           # loopback-only live reload (~0.5-1s) as you iterate on .amc/ and docs/
 ```
 
 *(Without `pip install`, invoke `python3 skills/polaris-compose/scripts/polaris.py ...` directly on macOS/Linux/WSL2, or `python skills\polaris-compose\scripts\polaris.py ...` on Windows.)*
@@ -227,10 +256,11 @@ python3 -m unittest discover -s tests
 python3 skills/polaris-compose/scripts/polaris.py lint README.md NOTICE.md skills/ evals/ agents/ rules/ docs/ examples/README.md examples/fused-ring-organic-semiconductors/README.md --tier index --strict --skip-invariants
 python3 skills/polaris-compose/scripts/polaris.py doctor --profile research --strict
 
-# 3. End-to-end strict gates on the public STEM demo (9/9 verified DOIs + OTDV falsify-pass + amc-spec)
+# 3. End-to-end strict gates on the public STEM demo (9/9 verified DOIs + OTDV falsify-pass + amc-spec + graph invariants)
 python3 skills/polaris-compose/scripts/polaris.py doctor --profile research --repo-root examples/fused-ring-organic-semiconductors --strict
 python3 skills/polaris-compose/scripts/polaris.py verify-derivation examples/fused-ring-organic-semiconductors/docs/theory.md --repo-root examples/fused-ring-organic-semiconductors --exec-sidecar --strict
 python3 skills/polaris-compose/scripts/polaris.py lint examples/fused-ring-organic-semiconductors/docs --repo-root examples/fused-ring-organic-semiconductors --strict --require-verified-citations --require-claim-audit --require-verified-derivations
+python3 skills/polaris-compose/scripts/polaris.py graph examples/fused-ring-organic-semiconductors --check
 ```
 
 *(On native Windows PowerShell, use `python` instead of `python3` and `\` path separators, or run `polaris ...` directly after `pip install .`.)*
