@@ -3,7 +3,7 @@
   "records": [
     {
       "file": "docs/theory.md",
-      "file_sha256": "870b57cbe797bb4f872d2c68376bcb007585d90040a1e986fc4b57cf3de13529",
+      "file_sha256": "ace2f1fc8b7681dc12355ca2ab87886ba585ad2f537a4e67af3d9e1a77553853",
       "eq_hashes": {
         "1": "4c5442c5114b1bc4e60344f83788a5900820200f1b094562674904205552d4a7",
         "2": "4a7125510b546dd2bb33fcbbf0d83a28f3ec0a39106463b6c3454bef2fcfb91f"
@@ -62,7 +62,7 @@
         }
       ],
       "open_obligations": [],
-      "verified_at": "2026-12-29T17:52:08Z"
+      "verified_at": "2026-12-31T05:48:11Z"
     }
   ]
 }

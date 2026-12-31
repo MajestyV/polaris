@@ -162,6 +162,13 @@ Delivered from the third-party Gemini × Grok convergence audit (`CONVERGED`) pl
 - **P2 — Numeric Result Provenance Binding (`results[]` Drift) & Stdlib Run Ledger (`.amc/runs.json`)**:
   - Added pure-stdlib run ledger `runs.py` (`polaris.runs/v1`, `polaris record-run`, SHA-256 hashing, duplicate `id` rejection, repo-root containment, and `doctor` validation).
   - Extended `contract.py` `_validate_results` backward-compatibly with optional `sha256`, `run_id`, `json_path` (UTF-8 BOM-safe, dotted/indexed/nested paths), `csv_column` + `csv_row`/`csv_where` (quoted commas & embedded newlines), `expected_value`/`value`, and absolute `tol` (default relative `1e-6` with `1e-9` floor), emitting `CONTRACT_RESULT_DRIFT` on any hash, ledger, extraction, or numeric mismatch.
+- **Post-v3.4.0 Enhancements (Tight Reference Layout & Standalone `/polaris-audit` Skill)**:
+  - **Tight Line-by-Line Reference Formatting (`citations.py`, `verify_citations.py`, `fixer.py`, `promote.py`, `authoring-citations.md`, `SKILL.md`, demo docs)**:
+    - Added `strip_ref_hard_break` supporting universal two trailing spaces (`  `), CommonMark trailing `\`, and `<br>`/`<br/>` without breaking URL/DOI/arXiv extraction or `export-bib`.
+    - Added deterministic `REF_LINE_BREAK_MISSING` (error) and `REF_BLANK_LINE_GAP` (error) rules enforcing one reference per line with tight line spacing and zero blank-line paragraph gaps, plus mechanical auto-repair in `polaris fix --write` and tight multi-ref emission in `polaris promote`.
+  - **Standalone `/polaris-audit` Skill (`skills/polaris-audit/`, `polaris_cli/installer.py`, `agents/polaris-audit.md`, `skills/polaris/SKILL.md`, `README.md`, `plugin.json`)**:
+    - Promoted `polaris-audit` into a standalone, 100% copyable MIT skill evaluating already-formed manuscripts, codebases, and hybrid doc+code targets across four pillars (**Rigor**, **Correctness**, **Usability**, **Performance Evaluation**) and delivering a locator-anchored scorecard plus prioritized `P0`/`P1`/`P2` remediation roadmap.
+    - Registered `polaris-audit` in `polaris_cli/installer.py` (`_SKILL_NAMES`) and aligned `agents/polaris-audit.md` and `/polaris` routing.
 
 ---
 
@@ -196,10 +203,10 @@ python3 skills/polaris-compose/scripts/polaris.py lint examples/fused-ring-organ
 2. **Pure MIT core**: never vendor Apache-2.0/commercial-threshold ML weights
    (`MinerU`, `paper-qa`, `graphify`, `LightRAG`) or copy verbatim gallery
    checklists/tables.
-3. **Standalone portability**: `skills/polaris-compose/` and
-   `skills/polaris-ideate/` must each pass `lint <copied_dir> --tier index
+3. **Standalone portability**: `skills/polaris-compose/`, `skills/polaris-ideate/`,
+   and `skills/polaris-audit/` must each pass `lint <copied_dir> --tier index
    --strict --skip-invariants` when copied completely out of the repository
-   (no escaping `../../` relative links inside either skill tree).
+   (no escaping `../../` relative links inside any standalone skill tree).
 4. **Domain neutrality**: zero private project/lab constants in skill docs or
    scripts (`test_scripts_have_zero_forbidden_tokens` enforces this).
 5. **Epistemic firewall**: `.amc/research/evidence.json` (`EXTRACTED` /

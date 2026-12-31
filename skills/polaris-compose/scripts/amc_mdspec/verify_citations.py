@@ -30,6 +30,7 @@ from .citations import (
     names_match,
     normalize_arxiv_id,
     normalize_doi,
+    strip_ref_hard_break,
     titles_match,
 )
 from .lex import LexedDoc, lex_markdown
@@ -81,7 +82,7 @@ def parse_reference_entries(lexed: LexedDoc) -> list[ParsedRef]:
             in_ref_section = False
         if not in_ref_section:
             continue
-        raw = pl.raw.strip()
+        raw, _has_hard_break = strip_ref_hard_break(pl.raw)
         match = _REF_LINE_RE.match(raw)
         if not match:
             continue

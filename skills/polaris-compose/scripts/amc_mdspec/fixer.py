@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from .citations import strip_ref_hard_break
 from .katex import (
     _BLACK_COLORS,
     _COLORED_BOXED_RE,
@@ -31,6 +32,7 @@ _MERMAID_NODE_RE = re.compile(
     r'(?<!["\w])([A-Za-z][\w-]*)\[([^\]\n]*[()][^\]\n]*)\]'
 )
 _REF_HEADING_RE = re.compile(r"^##\s+(?:References|参考文献)\s*$")
+_REF_ANCHOR_LINE_RE = re.compile(r'^<a id="ref-\d+"></a>\[\d+\]\s+\[.+')
 _SUB_SUP_CITE_RE = re.compile(
     r"<(sup|sub)\b[^>]*>([^<>\n]*\(#ref-\d+\)[^<>\n]*)</\1>",
     re.IGNORECASE,
@@ -289,6 +291,8 @@ def fix_markdown_text(
     page_count = 0
     sub_sup_count = 0
     etal_count = 0
+    ref_line_break_count = 0
+    ref_blank_gap_count = 0
 
     in_fence = False
     fence_char = ""
@@ -297,7 +301,15 @@ def fix_markdown_text(
     in_display = False
     display_lines: list[str] = []
     in_refs = False
+    ref_section_seq = 0
     out_lines: list[str] = []
+    out_ref_section_ids: list[int] = []
+    out_is_ref_anchor: list[bool] = []
+
+    def _emit_line(value: str, *, section_id: int = 0, is_ref_anchor: bool = False) -> None:
+        out_lines.append(value)
+        out_ref_section_ids.append(section_id)
+        out_is_ref_anchor.append(is_ref_anchor)
 
     def _flush_display() -> None:
         if not display_lines:
@@ -305,7 +317,8 @@ def fix_markdown_text(
         fixed_block, counts = _fix_math_expr("\n".join(display_lines))
         for key, value in counts.items():
             math_counts[key] += value
-        out_lines.extend(fixed_block.split("\n"))
+        for dline in fixed_block.split("\n"):
+            _emit_line(dline)
         display_lines.clear()
 
     for line in lines:
@@ -318,14 +331,14 @@ def fix_markdown_text(
                 and stripped_lead.strip(fence_char).strip() == ""
             ):
                 in_fence = False
-                out_lines.append(line)
+                _emit_line(line)
                 continue
             if fence_lang == "mermaid":
                 fixed, n_m = _fix_mermaid_line(line)
                 mermaid_count += n_m
-                out_lines.append(fixed)
+                _emit_line(fixed)
             else:
-                out_lines.append(line)
+                _emit_line(line)
             continue
 
         if not in_display:
@@ -337,7 +350,7 @@ def fix_markdown_text(
                     fence_char = marker[0]
                     fence_len = len(marker)
                     fence_lang = info.split()[0].lower() if info else ""
-                    out_lines.append(line)
+                    _emit_line(line)
                     continue
 
         if line.strip() == "$$":
@@ -346,7 +359,7 @@ def fix_markdown_text(
                 in_display = False
             else:
                 in_display = True
-            out_lines.append(line)
+            _emit_line(line)
             continue
 
         if in_display:
@@ -355,7 +368,8 @@ def fix_markdown_text(
 
         if _REF_HEADING_RE.match(line.strip()):
             in_refs = True
-            out_lines.append(line)
+            ref_section_seq += 1
+            _emit_line(line)
             continue
         if in_refs and line.startswith("## "):
             in_refs = False
@@ -375,9 +389,40 @@ def fix_markdown_text(
             working, n_pages = _fix_ref_page_ranges(working)
             page_count += n_pages
 
-        out_lines.append(working)
+        is_ref_anchor = bool(in_refs and _REF_ANCHOR_LINE_RE.match(working.lstrip()))
+        _emit_line(
+            working,
+            section_id=ref_section_seq if in_refs else 0,
+            is_ref_anchor=is_ref_anchor,
+        )
 
     _flush_display()
+
+    # Enforce tight line-by-line reference formatting inside each `## References` / `## 参考文献` block.
+    lines_to_delete: set[int] = set()
+    for sec_id in range(1, ref_section_seq + 1):
+        ref_idxs = [
+            idx
+            for idx, sid in enumerate(out_ref_section_ids)
+            if sid == sec_id and out_is_ref_anchor[idx]
+        ]
+        for prev_idx, curr_idx in zip(ref_idxs, ref_idxs[1:]):
+            adjacent_after_fix = curr_idx == prev_idx + 1
+            if curr_idx > prev_idx + 1:
+                intervening = range(prev_idx + 1, curr_idx)
+                if all(not out_lines[k].strip() for k in intervening):
+                    for k in intervening:
+                        lines_to_delete.add(k)
+                    ref_blank_gap_count += 1
+                    adjacent_after_fix = True
+            if adjacent_after_fix:
+                _core, has_break = strip_ref_hard_break(out_lines[prev_idx])
+                if not has_break:
+                    out_lines[prev_idx] = out_lines[prev_idx].rstrip(" \t") + "  "
+                    ref_line_break_count += 1
+
+    if lines_to_delete:
+        out_lines = [line for idx, line in enumerate(out_lines) if idx not in lines_to_delete]
 
     repaired = "\n".join(out_lines)
     if had_trailing_nl:
@@ -445,6 +490,22 @@ def fix_markdown_text(
                 rule_id="INTEXT_ETAL_STYLE",
                 count=etal_count,
                 description="Normalized legacy `Author et al., Year` jumps to `Author, et al. Year` / `Author，et al. Year`.",
+            )
+        )
+    if ref_blank_gap_count:
+        changes.append(
+            FixChange(
+                rule_id="REF_BLANK_LINE_GAP",
+                count=ref_blank_gap_count,
+                description="Removed blank-line gaps between consecutive reference entries for tight line-by-line layout.",
+            )
+        )
+    if ref_line_break_count:
+        changes.append(
+            FixChange(
+                rule_id="REF_LINE_BREAK_MISSING",
+                count=ref_line_break_count,
+                description="Added two trailing spaces (`  `) to non-final reference lines so each reference renders tightly on its own line.",
             )
         )
     return repaired, changes

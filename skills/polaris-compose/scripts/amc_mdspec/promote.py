@@ -177,7 +177,9 @@ def render_claim_audit_markdown(
 
     if ref_lines:
         lines.extend(["", "## References (Scaffolded from Verified Ledger)", ""])
-        lines.extend(ref_lines)
+        for idx, ref_line in enumerate(ref_lines):
+            suffix = "  " if idx < len(ref_lines) - 1 else ""
+            lines.append(ref_line + suffix)
 
     return "\n".join(lines) + "\n"
 

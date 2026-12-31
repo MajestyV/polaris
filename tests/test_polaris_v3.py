@@ -18,6 +18,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_ROOT = REPO_ROOT / "skills" / "polaris-compose"
 IDEATE_ROOT = REPO_ROOT / "skills" / "polaris-ideate"
+AUDIT_ROOT = REPO_ROOT / "skills" / "polaris-audit"
 SCRIPTS_DIR = COMPOSE_ROOT / "scripts"
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -64,12 +65,19 @@ class PolarisPluginStructureTests(unittest.TestCase):
         self.assertLessEqual(len(prompts), 3)
 
     def test_skills_agents_and_scoped_rules_hygiene(self) -> None:
-        for skill_name in ("polaris", "polaris-ideate", "polaris-compose"):
+        for skill_name in ("polaris", "polaris-ideate", "polaris-compose", "polaris-audit"):
             skill_md = REPO_ROOT / "skills" / skill_name / "SKILL.md"
             self.assertTrue(skill_md.is_file(), f"Missing {skill_md}")
             text = skill_md.read_text(encoding="utf-8")
             self.assertTrue(text.startswith("---\n"))
             self.assertIn(f"name: {skill_name}\n", text)
+
+        for ref_name in (
+            "manuscript-rigor-and-claims.md",
+            "code-quality-and-performance.md",
+            "report-and-remediation-guide.md",
+        ):
+            self.assertTrue((AUDIT_ROOT / "references" / ref_name).is_file(), f"Missing {ref_name}")
 
         # Must NOT ship always-on AGENTS.md rule; scoped rule must use model_decision.
         self.assertFalse((REPO_ROOT / "rules" / "AGENTS.md").exists())
@@ -489,7 +497,7 @@ class PolarisInstallerAndStandaloneTests(unittest.TestCase):
         skills_dst = self.root / "standalone_skills"
         res_skills = install_polaris(mode="skills", target=skills_dst, source=REPO_ROOT)
         self.assertTrue(res_skills["ok"])
-        for skill in ("polaris", "polaris-ideate", "polaris-compose"):
+        for skill in ("polaris", "polaris-ideate", "polaris-compose", "polaris-audit"):
             self.assertTrue((skills_dst / skill / "SKILL.md").is_file())
 
         # CLI `polaris install --dry-run --json` works cleanly.
@@ -561,6 +569,26 @@ class PolarisInstallerAndStandaloneTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc_ideate.returncode, 0, proc_ideate.stdout + proc_ideate.stderr)
+
+        # Also copy polaris-audit standalone and verify its entire tree passes strict lint.
+        isolated_audit = self.root / "isolated_audit"
+        shutil.copytree(AUDIT_ROOT, isolated_audit, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        proc_audit = subprocess.run(
+            [
+                sys.executable,
+                str(isolated_compose / "scripts" / "polaris.py"),
+                "lint",
+                str(isolated_audit),
+                "--tier",
+                "index",
+                "--strict",
+                "--skip-invariants",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc_audit.returncode, 0, proc_audit.stdout + proc_audit.stderr)
 
     def test_non_editable_wheel_install_works_outside_clone_and_discovers_host_layouts(self) -> None:
         if importlib.util.find_spec("setuptools") is None:

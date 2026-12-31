@@ -36,6 +36,28 @@ _PAREN_YEAR_RE = re.compile(r"\((19|20)\d{2}\)")
 _REF_LINE_RE = re.compile(
     r'^<a id="ref-(\d+)"></a>\[(\d+)\]\s+\[(.+)\]\((https?://\S+)\)\s*$'
 )
+_REF_TRAILING_BR_RE = re.compile(r"\s*<br\s*/?>\s*$", re.IGNORECASE)
+
+
+def strip_ref_hard_break(raw_line: str) -> tuple[str, bool]:
+    """Return `(core_line, has_hard_break)` for a Markdown reference line.
+
+    Recognizes universal two trailing spaces (`  `), CommonMark trailing
+    backslash (`\\`, odd run with no following space), and trailing `<br>` /
+    `<br/>` tags as tight Markdown hard line breaks.
+    """
+    if not raw_line:
+        return "", False
+    m_br = _REF_TRAILING_BR_RE.search(raw_line)
+    if m_br:
+        return raw_line[: m_br.start()].strip(), True
+    if raw_line.endswith("  "):
+        return raw_line.strip(), True
+    if raw_line.endswith("\\"):
+        trailing_bs = len(raw_line) - len(raw_line.rstrip("\\"))
+        if trailing_bs % 2 == 1:
+            return raw_line[:-1].strip(), True
+    return raw_line.strip(), False
 _ARXIV_URL_RE = re.compile(r"arxiv\.org/(?:abs|pdf)/([^?#\s]+)", re.IGNORECASE)
 _ARXIV_TEXT_RE = re.compile(r"arXiv:\s*([^\s,\)\]]+)", re.IGNORECASE)
 _DOI_TEXT_RE = re.compile(r"doi:\s*([^\s,\]]+)", re.IGNORECASE)
@@ -981,11 +1003,13 @@ def check_citations(
     ref_defs: list[int] = []
     parsed_refs: dict[int, dict[str, Any]] = {}
     parsed_ref_entries: list[tuple[int, dict[str, Any]]] = []
+    ref_layout_entries: list[tuple[int, int, bool]] = []
+    ref_lines_by_no = {line_no: raw_line for line_no, raw_line in ref_lines}
     governed_tier = tier in _GOVERNED_LEDGER_TIERS
     if governed_tier and evidence_findings:
         findings.extend(evidence_findings)
     for line_no, raw_line in ref_lines:
-        s = raw_line.strip()
+        s, has_hard_break = strip_ref_hard_break(raw_line)
         if not s or any(s.startswith(prefix) for prefix in _SKIP_REF_PREFIXES):
             continue
         link_targets = _RAW_LINK_TARGET_RE.findall(s)
@@ -1189,6 +1213,43 @@ def check_citations(
         }
         parsed_refs[bracket_num] = parsed_entry
         parsed_ref_entries.append((bracket_num, parsed_entry))
+        ref_layout_entries.append((line_no, bracket_num, has_hard_break))
+
+    for (prev_line, prev_num, prev_has_break), (curr_line, curr_num, _curr_has_break) in zip(
+        ref_layout_entries, ref_layout_entries[1:]
+    ):
+        if curr_line == prev_line + 1:
+            if not prev_has_break:
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=prev_line,
+                        severity="error",
+                        rule_id="REF_LINE_BREAK_MISSING",
+                        message=(
+                            f"Reference `[{prev_num}]` is followed immediately by `[{curr_num}]` "
+                            "without a Markdown hard line break; end non-final reference lines "
+                            "with two trailing spaces (`  `) or a trailing backslash (`\\`) so "
+                            "entries render tightly on separate lines."
+                        ),
+                    )
+                )
+        elif curr_line > prev_line + 1:
+            intervening = [ref_lines_by_no.get(ln, "") for ln in range(prev_line + 1, curr_line)]
+            if intervening and all(not ln_text.strip() for ln_text in intervening):
+                findings.append(
+                    Finding(
+                        file=rel_path,
+                        line=prev_line + 1,
+                        severity="error",
+                        rule_id="REF_BLANK_LINE_GAP",
+                        message=(
+                            f"Blank line(s) between reference `[{prev_num}]` and `[{curr_num}]` "
+                            "create loose paragraph spacing; place consecutive references on "
+                            "adjacent lines ending with two trailing spaces (`  `) or `\\`."
+                        ),
+                    )
+                )
 
     seen_doi: dict[str, int] = {}
     seen_arxiv: dict[str, int] = {}

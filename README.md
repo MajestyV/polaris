@@ -73,6 +73,7 @@ identifiers, full-text locators, falsified derivations, and calibrated claims).
 | **Research Pilot** | `/polaris` (`skills/polaris/`) | Thin master orchestrator linking Stages 0 -> 1 -> 2 -> 3 | Yes (plugin orchestrator) |
 | **Ideation Engine** | `/polaris-ideate` (`skills/polaris-ideate/`) | Information Sufficiency Gate, 9 ideation lenses, Platt strong inference, kill rules, Editor Desk-Reject Gate, localized Good Question Cards (`好问题卡`) & 2-week pilot | **Yes (100% copyable)** |
 | **Reliability Kernel** | `/polaris-compose` (`skills/polaris-compose/`) | OTDV derivations with red-bordered black-text core equations, cross-stack code/HDL/SPICE `amc-spec` contracts, 6-beat story framing, unified 5 x 3 claim-strength review, 4-layer zero-hallucination Springer Nature citations, optional `adapter` / `eval-rag` harnesses, offline CLI linter/fixer | **Yes (100% copyable)** |
+| **Audit Engine** | `/polaris-audit` (`skills/polaris-audit/`) | Standalone read-only four-pillar auditor (**Rigor**, **Correctness**, **Usability**, **Performance**) for existing manuscripts and codebases, with locator-anchored findings and prioritized `P0`/`P1`/`P2` remediation roadmaps | **Yes (100% copyable)** |
 | **Subagents** | `agents/polaris-diverge.md`, `agents/polaris-audit.md` | Parallel divergent exploration vs. read-only adversarial gatekeeping | Bundled in plugin |
 | **Scoped Rule** | `rules/epistemic-gates.md` | `trigger: model_decision` epistemic firewall (never `always_on`; zero token bloat in unrelated coding sessions) | Bundled in plugin |
 
@@ -92,8 +93,11 @@ identifiers, full-text locators, falsified derivations, and calibrated claims).
 - **Zero-Hallucination Citation Stack & Executable Epistemic Firewall**:
   In-text parenthetical jumps `（[FirstAuthor，et al. Year](#ref-X)）` /
   `([FirstAuthor, et al. Year](#ref-X))` (no `<sup>`/`<sub>`, ASCII `;`
-  separator), clickable Springer Nature journal and conference proceedings
-  references (`--format md` and `--format text`), offline `.amc/citations.json`
+  separator), clickable tight line-by-line Springer Nature journal and
+  conference proceedings references (`--format md` and `--format text`;
+  hard-break line separation without blank-line gaps enforced via
+  `REF_LINE_BREAK_MISSING` / `REF_BLANK_LINE_GAP` and auto-fixed by
+  `polaris fix --write`), offline `.amc/citations.json`
   ledger, live Crossref / OpenAlex / arXiv verification, hardened Layer-4
   Claim Audit enforcement (`Locator` + `Status` required; `CLAIM_AUDIT_FAILED`,
   `LOCATOR_DEPTH_INSUFFICIENT`), executable firewall against advisory tokens or
@@ -172,7 +176,7 @@ only) and supports two frictionless install paths:
 
 ### Option A — Instant Antigravity Plugin (Zero `pip`, Direct `git clone`)
 
-Clone straight into your Antigravity plugins folder; `plugin.json`, all three
+Clone straight into your Antigravity plugins folder; `plugin.json`, all four
 slash-command skills, both subagents, and the on-demand rule load automatically:
 
 ```bash

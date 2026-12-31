@@ -896,7 +896,7 @@ class GrokAdversarialAuditEdgeCaseTests(unittest.TestCase):
                 "| [1], [2] (2021) | Scales as \\|J\\|^2 under hopping | `doi:10.1000/demo1#section:results` | 支持 |\n\n"
                 "## References\n\n"
                 '<a id="ref-1"></a>[1] [Author, A. First Paper. *Chem. Rev.* **10**, 1–10 (2021), '
-                "doi:10.1000/demo1](https://doi.org/10.1000/demo1)\n"
+                "doi:10.1000/demo1](https://doi.org/10.1000/demo1)  \n"
                 '<a id="ref-2"></a>[2] [Beta, A. Second Paper. *Chem. Rev.* **11**, 1–10 (2022), '
                 "doi:10.1000/demo2](https://doi.org/10.1000/demo2)\n\n"
                 "<details>\n<summary>Contract</summary>\n\n"
@@ -1188,6 +1188,33 @@ class GrokAdversarialAuditEdgeCaseTests(unittest.TestCase):
         proc_iso = subprocess.run([sys.executable, "-c", probe_code], capture_output=True, text=True, check=False)
         self.assertEqual(proc_iso.returncode, 0, proc_iso.stdout + proc_iso.stderr)
         self.assertIn("ISOLATED_OK", proc_iso.stdout)
+
+    def test_promote_scaffolds_tight_multiline_references(self) -> None:
+        from amc_mdspec.promote import render_claim_audit_markdown
+
+        rec1 = _verified_ledger(doi="10.1000/one", title="First Work", author="Alpha", year=2021)["records"][0]
+        rec2 = _verified_ledger(doi="10.1000/two", title="Second Work", author="Beta", year=2022)["records"][0]
+        rendered = render_claim_audit_markdown(
+            [
+                {
+                    "id": "ev-1",
+                    "claim": "Claim one",
+                    "locator": "doi:10.1000/one#section:results",
+                    "identifiers": [{"id": "doi:10.1000/one", "record": rec1}],
+                },
+                {
+                    "id": "ev-2",
+                    "claim": "Claim two",
+                    "locator": "doi:10.1000/two#section:results",
+                    "identifiers": [{"id": "doi:10.1000/two", "record": rec2}],
+                },
+            ],
+            lang="en",
+        )
+        ref_lines = [line for line in rendered.splitlines() if line.startswith('<a id="ref-')]
+        self.assertEqual(len(ref_lines), 2, rendered)
+        self.assertTrue(ref_lines[0].endswith("  "), repr(ref_lines[0]))
+        self.assertFalse(ref_lines[1].endswith("  "), repr(ref_lines[1]))
 
 
 if __name__ == "__main__":

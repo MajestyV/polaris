@@ -40,7 +40,7 @@ two modes remain genuinely ambiguous after reading the prompt.
 | Story spine, figure sequence, audience contract, abstract framing | `story` | [story-framing.md](./references/story-framing.md) |
 | Paper or report draft, method triad, results tables | `manuscript` | [manuscript.md](./references/manuscript.md) |
 | Figure, diagram, plot, or table authoring | `figures` / `tables` | [authoring-figures.md](./references/authoring-figures.md) |
-| Adversarial audit, unified claim-strength, failure modes | `review` | [review.md](./references/review.md) |
+| Adversarial audit (in-loop Track C review; for standalone 4-pillar manuscript/code audit + upgrade roadmap, use `/polaris-audit`) | `review` | [review.md](./references/review.md) |
 | Lint, verify, promote, record-run, scaffold, doctor, fix, export, research-init | `cli` | this file, then [polaris.py](./scripts/polaris.py) |
 | Optional adapters, note-graph, LightRAG falsifier | `adapter` / `eval-rag` | [adapters-guide.md](./references/adapters-guide.md) |
 
@@ -70,8 +70,15 @@ Plain text (non-MD):  （FirstAuthor，et al. Year） / (FirstAuthor, et al. Yea
 ```
 
   - End the document under a level-2 References heading (`## References` or
-    `## 参考文献`) with Springer Nature entries:
+    `## 参考文献`) with Springer Nature entries, **tightly packed one entry per
+    line with NO blank lines between entries**:
     - Markdown: `<a id="ref-X"></a>[X] [Springer Nature bibliographic metadata](url)`
+      — end every **non-final** consecutive reference line with **two trailing
+      spaces (`  `)** (universal Markdown hard line break; CommonMark trailing
+      `\` is also accepted) so entries render tightly on separate lines instead
+      of collapsing into one paragraph block or adding blank-line gaps
+      (`REF_LINE_BREAK_MISSING`, `REF_BLANK_LINE_GAP`; auto-fixed by
+      `polaris fix --write`).
     - Non-Markdown plain text: `[X] Springer Nature bibliographic metadata`
   - Verify metadata with `polaris verify-citations --online` (or
     `python3 scripts/polaris.py verify-citations --online`), `search_web`, or
@@ -103,7 +110,7 @@ Plain text (non-MD):  （FirstAuthor，et al. Year） / (FirstAuthor, et al. Yea
 | Domain conventions, traps, hardware/EDA checks | [domain-fluency.md](./references/domain-fluency.md) |
 | `TIER_UNDECLARED`, `SPEC_FIELD_MISSING`, `CONTRACT_*` (including `CONTRACT_RESULT_DRIFT`), `INVALID_RUN_LEDGER`, `SPEC_SIGNS_EMPTY`, `INVALID_TIER`, `DUPLICATE_SPEC_FENCE`, `MERMAID_UNQUOTED_PAREN` | [code-tracking-spec.md](./references/code-tracking-spec.md) |
 | `MATH_IN_HEADING`, `BOLD_WRAPPING_MATH`, `NON_ASCII_MATH`, `UNWHITELISTED_KATEX_CMD`, `BARE_VERT`, `NO_BLANK_BEFORE_DISPLAY`, `TAG_INSIDE_BOXED`, `RED_BOX_MISSING_BLACK_TEXT`, `MATH_THEME_UNSAFE_COLOR`, `BROKEN_EQ_REF` | [authoring-katex.md](./references/authoring-katex.md) |
-| `CITATION_DEBT`, `REF_*`, `DOI_MISMATCH`, `ARXIV_MISMATCH`, `BROKEN_REF_JUMP`, `INTEXT_SUB_SUP_FORBIDDEN`, `INTEXT_ETAL_STYLE`, `INTEXT_AUTHOR_MISMATCH`, `INTEXT_YEAR_MISMATCH`, `CITATION_UNVERIFIED`, `CITATION_METADATA_MISMATCH`, `CITATION_RETRACTED`, `CLAIM_AUDIT_MISSING`, `CLAIM_AUDIT_FAILED`, `CLAIM_AUDIT_PROVISIONAL`, `LOCATOR_DEPTH_INSUFFICIENT`, `EVIDENCE_FIREWALL_VIOLATION`, `DUPLICATE_REF_IDENTIFIER`, `DUPLICATE_WORK` | [authoring-citations.md](./references/authoring-citations.md) |
+| `CITATION_DEBT`, `REF_*`, `REF_LINE_BREAK_MISSING`, `REF_BLANK_LINE_GAP`, `DOI_MISMATCH`, `ARXIV_MISMATCH`, `BROKEN_REF_JUMP`, `INTEXT_SUB_SUP_FORBIDDEN`, `INTEXT_ETAL_STYLE`, `INTEXT_AUTHOR_MISMATCH`, `INTEXT_YEAR_MISMATCH`, `CITATION_UNVERIFIED`, `CITATION_METADATA_MISMATCH`, `CITATION_RETRACTED`, `CLAIM_AUDIT_MISSING`, `CLAIM_AUDIT_FAILED`, `CLAIM_AUDIT_PROVISIONAL`, `LOCATOR_DEPTH_INSUFFICIENT`, `EVIDENCE_FIREWALL_VIOLATION`, `DUPLICATE_REF_IDENTIFIER`, `DUPLICATE_WORK` | [authoring-citations.md](./references/authoring-citations.md) |
 | Figure and table authoring, visual provenance, `CONTRACT_MISSING_ARTIFACT_SOURCE`, `WRITING_EMPTY_IMAGE_ALT`, `WRITING_TABLE_PRECISION_DRIFT` | [authoring-figures.md](./references/authoring-figures.md) |
 | Story tension, source depth, audience contract, 12 story diagnostics | [story-framing.md](./references/story-framing.md) |
 | `WRITING_*`, manuscript structure, figure-as-argument | [manuscript.md](./references/manuscript.md) |

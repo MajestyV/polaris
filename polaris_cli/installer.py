@@ -33,7 +33,7 @@ _PLUGIN_ITEMS: tuple[str, ...] = (
     "evals",
 )
 
-_SKILL_NAMES: tuple[str, ...] = ("polaris", "polaris-ideate", "polaris-compose")
+_SKILL_NAMES: tuple[str, ...] = ("polaris", "polaris-ideate", "polaris-compose", "polaris-audit")
 
 
 def _bundled_payload_root() -> Path | None:

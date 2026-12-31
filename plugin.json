@@ -1,7 +1,7 @@
 {
   "name": "polaris",
   "displayName": "POLARIS",
-  "description": "Provenance-Oriented Literature, Argument, Research, Ideation & Synthesis: a creative yet fail-closed scientific research agent suite with question framing, story architecture, OTDV verified derivations, cross-stack code contracts, and zero-hallucination citations.",
+  "description": "Provenance-Oriented Literature, Argument, Research, Ideation & Synthesis: a creative yet fail-closed scientific research agent suite with question framing, story architecture, OTDV verified derivations, cross-stack code contracts, zero-hallucination citations, and standalone four-pillar manuscript/code auditing.",
   "version": "3.4.0",
   "logo": "assets/logo.svg",
   "author": {

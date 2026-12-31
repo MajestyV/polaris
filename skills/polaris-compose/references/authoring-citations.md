@@ -185,13 +185,35 @@ Cite every listed entry at least once.
 ## Springer Nature End-of-Document Formats
 
 The reference section begins with a level-2 References heading (`## References`
-or `## 参考文献`). Each entry is one line:
+or `## 参考文献`). Place each reference entry on its own adjacent line with **no
+blank lines between consecutive entries**. In Markdown, a bare single newline
+is a soft break that collapses adjacent reference lines into one paragraph
+block, whereas a blank line creates loose paragraph spacing. To keep every
+reference on its own tightly packed line across CommonMark, GitHub, VS Code,
+Obsidian, Typora, and Antigravity:
+
+- End every **non-final** consecutive reference line with **two trailing spaces
+  (`  `)** (the universal Markdown hard line break; CommonMark trailing `\` is
+  also accepted if your editor trims trailing whitespace). Do not put blank
+  lines between consecutive references.
+- Leave the final reference entry without a required trailing break, and keep a
+  normal blank line before any following block such as `<details>`.
+- `REF_LINE_BREAK_MISSING` (error) fires when two adjacent reference lines lack
+  a hard line break on the preceding entry.
+- `REF_BLANK_LINE_GAP` (error) fires when blank line(s) separate two consecutive
+  reference entries.
+- `polaris fix --write` repairs both `REF_BLANK_LINE_GAP` and
+  `REF_LINE_BREAK_MISSING` mechanically.
 
 Markdown format (`amc.py cite-format --format md`, validated by `REF_FORMAT_INVALID`):
 
 ```text
-<a id="ref-X"></a>[X] [Springer Nature bibliographic metadata](url)
+<a id="ref-1"></a>[1] [Springer Nature bibliographic metadata](url-1)  
+<a id="ref-2"></a>[2] [Springer Nature bibliographic metadata](url-2)
 ```
+
+*(Line 1 above ends with two trailing spaces before `\n`; alternatively end
+non-final lines with CommonMark `\`, e.g. `...](url-1)\`.)*
 
 Non-Markdown plain-text format (`amc.py cite-format --format text`):
 
@@ -294,5 +316,7 @@ Plain text (non-MD):     [1] Springer Nature bibliographic metadata
 Verified workflow:       verify-citations --online, then cite-format --format md|text
 ```
 
-After the list is written, lint the page. Repair every `REF_*`, `INTEXT_*`,
-`DOI_MISMATCH`, `ARXIV_MISMATCH`, and jump finding before delivery.
+After the list is written, lint the page. Repair every `REF_*`,
+`REF_LINE_BREAK_MISSING`, `REF_BLANK_LINE_GAP`, `INTEXT_*`, `DOI_MISMATCH`,
+`ARXIV_MISMATCH`, and jump finding before delivery (`polaris fix --write`
+repairs `REF_LINE_BREAK_MISSING` and `REF_BLANK_LINE_GAP` automatically).

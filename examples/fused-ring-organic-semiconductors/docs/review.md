@@ -68,14 +68,14 @@ Because intermolecular overlap decays exponentially with molecular spacing, depo
 
 ## References
 
-<a id="ref-1"></a>[1] [Anthony, J. E. Functionalized Acenes and Heteroacenes for Organic Electronics. *Chem. Rev.* **106**, 5028–5048 (2006), doi:10.1021/cr050966z](https://doi.org/10.1021/cr050966z)
-<a id="ref-2"></a>[2] [Takimiya, K., Shinamura, S., Osaka, I. & Miyazaki, E. Thienoacene-Based Organic Semiconductors. *Adv. Mater.* **23**, 4347–4370 (2011), doi:10.1002/adma.201102007](https://doi.org/10.1002/adma.201102007)
-<a id="ref-3"></a>[3] [Marcus, R. A. Electron transfer reactions in chemistry. Theory and experiment. *Rev. Mod. Phys.* **65**, 599–610 (1993), doi:10.1103/RevModPhys.65.599](https://doi.org/10.1103/RevModPhys.65.599)
-<a id="ref-4"></a>[4] [Coropceanu, V. et al. Charge Transport in Organic Semiconductors. *Chem. Rev.* **107**, 926–952 (2007), doi:10.1021/cr050140x](https://doi.org/10.1021/cr050140x)
-<a id="ref-5"></a>[5] [Fratini, S., Nikolka, M., Salleo, A., Schweicher, G. & Sirringhaus, H. Charge transport in high-mobility conjugated polymers and molecular semiconductors. *Nat. Mater.* **19**, 491–502 (2020), doi:10.1038/s41563-020-0647-2](https://doi.org/10.1038/s41563-020-0647-2)
-<a id="ref-6"></a>[6] [Minemawari, H. et al. Inkjet printing of single-crystal films. *Nature* **475**, 364–367 (2011), doi:10.1038/nature10313](https://doi.org/10.1038/nature10313)
-<a id="ref-7"></a>[7] [Diao, Y. et al. Solution coating of large-area organic semiconductor thin films with aligned single-crystalline domains. *Nat. Mater.* **12**, 665–671 (2013), doi:10.1038/nmat3650](https://doi.org/10.1038/nmat3650)
-<a id="ref-8"></a>[8] [Sirringhaus, H. 25th Anniversary Article: Organic Field-Effect Transistors: The Path Beyond Amorphous Silicon. *Adv. Mater.* **26**, 1319–1335 (2014), doi:10.1002/adma.201304346](https://doi.org/10.1002/adma.201304346)
+<a id="ref-1"></a>[1] [Anthony, J. E. Functionalized Acenes and Heteroacenes for Organic Electronics. *Chem. Rev.* **106**, 5028–5048 (2006), doi:10.1021/cr050966z](https://doi.org/10.1021/cr050966z)  
+<a id="ref-2"></a>[2] [Takimiya, K., Shinamura, S., Osaka, I. & Miyazaki, E. Thienoacene-Based Organic Semiconductors. *Adv. Mater.* **23**, 4347–4370 (2011), doi:10.1002/adma.201102007](https://doi.org/10.1002/adma.201102007)  
+<a id="ref-3"></a>[3] [Marcus, R. A. Electron transfer reactions in chemistry. Theory and experiment. *Rev. Mod. Phys.* **65**, 599–610 (1993), doi:10.1103/RevModPhys.65.599](https://doi.org/10.1103/RevModPhys.65.599)  
+<a id="ref-4"></a>[4] [Coropceanu, V. et al. Charge Transport in Organic Semiconductors. *Chem. Rev.* **107**, 926–952 (2007), doi:10.1021/cr050140x](https://doi.org/10.1021/cr050140x)  
+<a id="ref-5"></a>[5] [Fratini, S., Nikolka, M., Salleo, A., Schweicher, G. & Sirringhaus, H. Charge transport in high-mobility conjugated polymers and molecular semiconductors. *Nat. Mater.* **19**, 491–502 (2020), doi:10.1038/s41563-020-0647-2](https://doi.org/10.1038/s41563-020-0647-2)  
+<a id="ref-6"></a>[6] [Minemawari, H. et al. Inkjet printing of single-crystal films. *Nature* **475**, 364–367 (2011), doi:10.1038/nature10313](https://doi.org/10.1038/nature10313)  
+<a id="ref-7"></a>[7] [Diao, Y. et al. Solution coating of large-area organic semiconductor thin films with aligned single-crystalline domains. *Nat. Mater.* **12**, 665–671 (2013), doi:10.1038/nmat3650](https://doi.org/10.1038/nmat3650)  
+<a id="ref-8"></a>[8] [Sirringhaus, H. 25th Anniversary Article: Organic Field-Effect Transistors: The Path Beyond Amorphous Silicon. *Adv. Mater.* **26**, 1319–1335 (2014), doi:10.1002/adma.201304346](https://doi.org/10.1002/adma.201304346)  
 <a id="ref-9"></a>[9] [Yuan, J. et al. Single-Junction Organic Solar Cell with over 15% Efficiency Using Fused-Ring Acceptor with Electron-Deficient Core. *Joule* **3**, 1140–1151 (2019), doi:10.1016/j.joule.2019.01.004](https://doi.org/10.1016/j.joule.2019.01.004)
 
 <details>

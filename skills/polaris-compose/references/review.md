@@ -16,7 +16,10 @@ table, and vector-export craft lives in
 Open the draft, any `.amc/research/` artifacts (`domain-brief.md`, `story.md`,
 `evidence.json`), the theory page, the spec page, and the saved logs. Produce
 findings with locators. Ask the author to authorize any change to claim
-strength, scope, or uncertainty.
+strength, scope, or uncertainty. For a full standalone four-pillar audit of an
+existing manuscript or codebase (rigor, correctness, usability, and performance
+evaluation plus a prioritized `P0`/`P1`/`P2` upgrade roadmap), invoke
+`/polaris-audit`.
 
 ## Three-Lens Review
 

@@ -1125,12 +1125,110 @@ class V2CitationGrammarTests(AmcMarkdownTestCase):
             "multi.md",
             "见（[A，2021](#ref-1); [B，et al. 2022](#ref-2)）。\n",
             (
-                '<a id="ref-1"></a>[1] [A, Title, *Journal* (2021), doi:10.1000/xyz](https://doi.org/10.1000/xyz)\n'
+                '<a id="ref-1"></a>[1] [A, Title, *Journal* (2021), doi:10.1000/xyz](https://doi.org/10.1000/xyz)  \n'
                 '<a id="ref-2"></a>[2] [B et al., Title, *Journal* (2022), doi:10.1000/abc](https://doi.org/10.1000/abc)\n'
             ),
         )
         self.assertEqual(multi.error_count, 0, multi.findings)
         self.assertNotIn("INTEXT_ETAL_STYLE", _rule_ids(multi))
+
+    def test_reference_tight_line_breaks_and_fixer(self) -> None:
+        ref1 = '<a id="ref-1"></a>[1] [Alpha, A. First Paper, *Journal* **1**, 1–5 (2021), doi:10.1000/aaa](https://doi.org/10.1000/aaa)'
+        ref2 = '<a id="ref-2"></a>[2] [Beta, B. Second Paper, *Journal* **2**, 6–10 (2022), doi:10.1000/bbb](https://doi.org/10.1000/bbb)'
+        ref3 = '<a id="ref-3"></a>[3] [Gamma, C. Third Paper, *Journal* **3**, 11–15 (2023), doi:10.1000/ccc](https://doi.org/10.1000/ccc)'
+        body = "See ([Alpha, 2021](#ref-1); [Beta, 2022](#ref-2); [Gamma, 2023](#ref-3)).\n"
+
+        # 1. Adjacent lines without hard break -> REF_LINE_BREAK_MISSING (error)
+        clumped = self._audit_refs("clumped.md", body, f"{ref1}\n{ref2}\n{ref3}\n")
+        self.assertEqual(len(_findings_for(clumped, "REF_LINE_BREAK_MISSING")), 2, clumped.findings)
+        self.assertTrue(all(f.severity == "error" for f in _findings_for(clumped, "REF_LINE_BREAK_MISSING")))
+
+        # 2. Single trailing space, trailing `\ `, and escaped `\\` are NOT CommonMark hard breaks
+        for label, bad_suffix in (("one_space", " "), ("bs_space", "\\ "), ("double_bs", "\\\\")):
+            with self.subTest(bad_suffix=label):
+                bad = self._audit_refs(
+                    f"bad_{label}.md",
+                    "See ([Alpha, 2021](#ref-1); [Beta, 2022](#ref-2)).\n",
+                    f"{ref1}{bad_suffix}\n{ref2}\n",
+                )
+                self.assertTrue(
+                    _findings_for(bad, "REF_LINE_BREAK_MISSING") or _findings_for(bad, "REF_FORMAT_INVALID"),
+                    bad.findings,
+                )
+
+        # 3. Blank line(s) between consecutive refs -> REF_BLANK_LINE_GAP (error)
+        loose = self._audit_refs("loose.md", body, f"{ref1}\n\n{ref2}\n\n\n{ref3}\n")
+        self.assertEqual(len(_findings_for(loose, "REF_BLANK_LINE_GAP")), 2, loose.findings)
+        self.assertTrue(all(f.severity == "error" for f in _findings_for(loose, "REF_BLANK_LINE_GAP")))
+
+        # 4. Valid hard break styles: two trailing spaces, trailing backslash, and <br> / <br />
+        for label, suffix in (("two_spaces", "  "), ("backslash", "\\"), ("br", "<br>"), ("br_self", "<br />")):
+            with self.subTest(valid_suffix=label):
+                doc_rel = f"valid_{label}.md"
+                valid_rep = self._audit_refs(
+                    doc_rel,
+                    body,
+                    f"{ref1}{suffix}\n{ref2}{suffix}\n{ref3}\n",
+                )
+                self.assertEqual(valid_rep.error_count, 0, valid_rep.findings)
+                # export-bib must also parse every entry cleanly without URL pollution.
+                bib_code, bib_out, bib_err = self.run_cli(
+                    ["export-bib", str(self.root / doc_rel), "--repo-root", str(self.root)]
+                )
+                self.assertEqual(bib_code, 0, bib_out + bib_err)
+                self.assertEqual(bib_out.count("@article"), 3, bib_out)
+                self.assertIn("https://doi.org/10.1000/aaa", bib_out)
+                self.assertNotIn("<br", bib_out)
+                self.assertNotIn("aaa\\", bib_out)
+
+        # 5. Non-blank structural subheading between ref groups does NOT false-positive REF_BLANK_LINE_GAP
+        grouped = self._audit_refs(
+            "grouped.md",
+            "See ([Alpha, 2021](#ref-1); [Beta, 2022](#ref-2)).\n",
+            f"{ref1}\n\n### Additional Sources\n\n{ref2}\n",
+        )
+        self.assertNotIn("REF_BLANK_LINE_GAP", _rule_ids(grouped))
+        self.assertNotIn("REF_LINE_BREAK_MISSING", _rule_ids(grouped))
+
+        # 6. `polaris fix --write` collapses blank-line gaps, adds `  ` on non-final lines, and is idempotent
+        fix_path = self.write(
+            "fix_refs.md",
+            _manuscript_doc(
+                body
+                + "\n## 参考文献\n\n"
+                + f"{ref1}\n\n{ref2}\n{ref3}\n"
+            ),
+        )
+        fix_code, fix_out, fix_err = self.run_cli(["fix", str(fix_path), "--write", "--json"])
+        self.assertEqual(fix_code, 0, fix_out + fix_err)
+        fix_payload = json.loads(fix_out)["files"][0]
+        self.assertTrue(fix_payload["changed"])
+        change_ids = {item["rule_id"] for item in fix_payload["changes"]}
+        self.assertIn("REF_BLANK_LINE_GAP", change_ids)
+        self.assertIn("REF_LINE_BREAK_MISSING", change_ids)
+
+        fixed_text = fix_path.read_text(encoding="utf-8")
+        self.assertIn(f"{ref1}  \n{ref2}  \n{ref3}\n\n```amc-spec", fixed_text)
+
+        fixed_report = audit_file(fix_path, repo_root=self.root)
+        self.assertEqual(fixed_report.error_count, 0, fixed_report.findings)
+
+        # Idempotent second run
+        fix2_code, fix2_out, fix2_err = self.run_cli(["fix", str(fix_path), "--write", "--json"])
+        self.assertEqual(fix2_code, 0, fix2_out + fix2_err)
+        self.assertFalse(json.loads(fix2_out)["files"][0]["changed"])
+
+        # Preserves existing CommonMark trailing backslash without adding duplicate spaces
+        bs_path = self.write(
+            "keep_bs.md",
+            _manuscript_doc(
+                "See ([Alpha, 2021](#ref-1); [Beta, 2022](#ref-2)).\n\n## References\n\n"
+                + f"{ref1}\\\n{ref2}\n"
+            ),
+        )
+        bs_code, bs_out, bs_err = self.run_cli(["fix", str(bs_path), "--write", "--json"])
+        self.assertEqual(bs_code, 0, bs_out + bs_err)
+        self.assertFalse(json.loads(bs_out)["files"][0]["changed"])
 
     def test_bare_jump_requires_parentheses(self) -> None:
         report = self._audit_refs("bare.md", "See [Author, 2021](#ref-1).\n")

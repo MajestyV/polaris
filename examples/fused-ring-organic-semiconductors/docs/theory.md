@@ -46,8 +46,8 @@ This theory page derives Equation (2) as the analytically falsifiable baseline a
 
 ## References
 
-<a id="ref-1"></a>[1] [Marcus, R. A. Electron transfer reactions in chemistry. Theory and experiment. *Rev. Mod. Phys.* **65**, 599–610 (1993), doi:10.1103/RevModPhys.65.599](https://doi.org/10.1103/RevModPhys.65.599)
-<a id="ref-2"></a>[2] [Coropceanu, V. et al. Charge Transport in Organic Semiconductors. *Chem. Rev.* **107**, 926–952 (2007), doi:10.1021/cr050140x](https://doi.org/10.1021/cr050140x)
+<a id="ref-1"></a>[1] [Marcus, R. A. Electron transfer reactions in chemistry. Theory and experiment. *Rev. Mod. Phys.* **65**, 599–610 (1993), doi:10.1103/RevModPhys.65.599](https://doi.org/10.1103/RevModPhys.65.599)  
+<a id="ref-2"></a>[2] [Coropceanu, V. et al. Charge Transport in Organic Semiconductors. *Chem. Rev.* **107**, 926–952 (2007), doi:10.1021/cr050140x](https://doi.org/10.1021/cr050140x)  
 <a id="ref-3"></a>[3] [Fratini, S., Nikolka, M., Salleo, A., Schweicher, G. & Sirringhaus, H. Charge transport in high-mobility conjugated polymers and molecular semiconductors. *Nat. Mater.* **19**, 491–502 (2020), doi:10.1038/s41563-020-0647-2](https://doi.org/10.1038/s41563-020-0647-2)
 
 <details>
